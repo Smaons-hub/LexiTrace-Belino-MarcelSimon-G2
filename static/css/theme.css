@@ -702,7 +702,8 @@ textarea.form-control {
   border-bottom-right-radius: var(--lt-radius);
 }
 
-.search-history-item {
+.search-history-item,
+.notice-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -711,12 +712,14 @@ textarea.form-control {
   border-bottom: 1px solid var(--lt-border);
 }
 
-.search-history-item:last-child {
+.search-history-item:last-child,
+.notice-item:last-child {
   border-bottom: 0;
   padding-bottom: 0;
 }
 
-.search-history-item:first-child {
+.search-history-item:first-child,
+.notice-item:first-child {
   padding-top: 0;
 }
 

@@ -1,0 +1,21 @@
+{% if notices.shown %}
+  <section class="card mb-4" id="removal-notices" aria-labelledby="removal-notices-heading">
+    <div class="card-body p-4">
+      <h2 class="h5 fw-bold mb-3" id="removal-notices-heading"><i class="bi bi-bell me-2 brand-accent" aria-hidden="true"></i>Vault updates</h2>
+      <ul class="list-unstyled mb-0">
+        {% for notice in notices.shown %}
+          <li class="notice-item">
+            <p class="mb-0 text-break">An admin removed &ldquo;<span class="fw-semibold vault-word">{{ notice.word }}</span>&rdquo; from your vault on <time datetime="{{ notice.created_at|date:'c' }}">{{ notice.created_at|date:"M j, Y" }}</time>.</p>
+            <form method="post" action="{% url 'vault:notice_dismiss' notice.pk %}" class="flex-shrink-0">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline-primary btn-sm">Dismiss<span class="visually-hidden"> the notice about {{ notice.word }}</span></button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+      {% if notices.more %}
+        <p class="text-body-secondary mt-3 mb-0" id="removal-notices-more">{{ notices.more }} more notice{{ notices.more|pluralize }}. Dismiss the ones above to see {% if notices.more == 1 %}it{% else %}them{% endif %}.</p>
+      {% endif %}
+    </div>
+  </section>
+{% endif %}
