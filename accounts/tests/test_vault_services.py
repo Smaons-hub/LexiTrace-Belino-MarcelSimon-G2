@@ -138,4 +138,4 @@ class AdminOverviewTests(TestCase):
         response = self.client.get(self.url)
         top = [(learner.username, learner.word_count) for learner in response.context['vault_overview']['top_learners']]
         self.assertEqual(top, [('busy', 3), ('quiet', 1)])
-        self.assertContains(response, 'data-label="Username"')
+        self.assertContains(response, '<span class="table-stack-label" aria-hidden="true">Username</span>')

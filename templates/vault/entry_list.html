@@ -41,9 +41,16 @@
     </form>
 
     <div class="vault-filters mb-4" id="vault-filters">
-      <a class="tag-chip" id="vault-fav-toggle" href="{{ favorites_url }}"{% if favorites_only %} aria-current="true"{% endif %}><i class="bi {% if favorites_only %}bi-bookmark-star-fill{% else %}bi-bookmark-star{% endif %}" aria-hidden="true"></i>Favorites only</a>
+      <form method="get" action="{% url 'vault:list' %}" id="vault-fav-form">
+        {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+        {% if active_tag %}<input type="hidden" name="tag" value="{{ active_tag.pk }}">{% endif %}
+        {% if sort != 'newest' %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+        {% if not favorites_only %}<input type="hidden" name="fav" value="1">{% endif %}
+        <button type="submit" class="tag-chip filter-toggle" id="vault-fav-toggle" aria-pressed="{% if favorites_only %}true{% else %}false{% endif %}"><i class="bi {% if favorites_only %}bi-bookmark-star-fill{% else %}bi-bookmark-star{% endif %}" aria-hidden="true"></i>Favorites only</button>
+      </form>
       {% if filter_tags %}
-        <nav aria-label="Filter by tag" id="vault-tag-filter">
+        <nav class="vault-filter-group" aria-labelledby="vault-tag-filter-label" id="vault-tag-filter">
+          <span class="vault-filter-label" id="vault-tag-filter-label">Tags</span>
           <ul class="tag-list">
             <li><a class="tag-chip" href="{{ all_tags_url }}"{% if not active_tag %} aria-current="true"{% endif %}>All <span class="tag-chip-count">{{ total }}<span class="visually-hidden"> word{{ total|pluralize }}</span></span></a></li>
             {% for tag in filter_tags %}

@@ -106,7 +106,6 @@ def entry_list(request):
         'sort_choices': SORT_CHOICES,
         'filters_active': bool(query or favorites_only or active_tag),
         'all_tags_url': list_url(query, favorites_only, None, sort),
-        'favorites_url': list_url(query, not favorites_only, active_tag, sort),
         'page_query': f'&{page_query}' if page_query else '',
     }
     return render(request, 'vault/entry_list.html', context)
