@@ -1,10 +1,9 @@
-import re
-
 from django import forms
 from django.contrib.auth import authenticate, password_validation
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import FileExtensionValidator
+from django.db import transaction
 from django.views.decorators.debug import sensitive_variables
 
 from .backends import UsernameOrEmailBackend
@@ -121,7 +120,6 @@ class SearchForm(forms.Form):
 
 
 class ProfileForm(forms.ModelForm):
-    CONTACT_PATTERN = re.compile(r'^[0-9+\-()\s]+$')
     MAX_PHOTO_BYTES = 2 * 1024 * 1024
     PHOTO_FORMATS = {'JPEG', 'PNG', 'WEBP'}
 
@@ -185,21 +183,7 @@ class ProfileForm(forms.ModelForm):
         return email
 
     def clean_contact_number(self):
-        number = self.cleaned_data.get('contact_number', '').strip()
-        if not number:
-            return ''
-        if not self.CONTACT_PATTERN.match(number):
-            raise forms.ValidationError(
-                'Use only digits, spaces, +, - and parentheses.',
-                code='invalid_characters',
-            )
-        digits = sum(char.isdigit() for char in number)
-        if not 7 <= digits <= 15:
-            raise forms.ValidationError(
-                'Enter a contact number with 7 to 15 digits.',
-                code='invalid_length',
-            )
-        return number
+        return (self.cleaned_data.get('contact_number') or '').strip()
 
     def clean_profile_photo(self):
         photo = self.cleaned_data.get('profile_photo')
@@ -220,13 +204,27 @@ class ProfileForm(forms.ModelForm):
         if self.cleaned_data.get('remove_photo') and not self.has_new_photo():
             user.profile_photo = None
         if commit:
-            user.save()
-            self.save_m2m()
-            self.delete_replaced_photo(user)
+            try:
+                with transaction.atomic():
+                    user.save()
+                    self.save_m2m()
+            except Exception:
+                self.delete_new_photo(user)
+                raise
+            transaction.on_commit(lambda: self.delete_replaced_photo(user))
         return user
+
+    def photo_storage(self):
+        return User._meta.get_field('profile_photo').storage
+
+    def delete_new_photo(self, user):
+        photo = user.profile_photo
+        if not self.has_new_photo() or not photo or not getattr(photo, '_committed', False):
+            return
+        if photo.name and photo.name != self.previous_photo_name:
+            self.photo_storage().delete(photo.name)
 
     def delete_replaced_photo(self, user):
         current = user.profile_photo.name or ''
         if self.previous_photo_name and self.previous_photo_name != current:
-            storage = User._meta.get_field('profile_photo').storage
-            storage.delete(self.previous_photo_name)
+            self.photo_storage().delete(self.previous_photo_name)
