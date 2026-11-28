@@ -825,6 +825,10 @@ textarea.form-control {
   font-family: var(--lt-font-serif);
 }
 
+.table-stack-label {
+  display: none;
+}
+
 @media (max-width: 575.98px) {
   .table-stack thead {
     position: absolute;
@@ -868,8 +872,8 @@ textarea.form-control {
     white-space: normal;
   }
 
-  .table-stack [data-label]::before {
-    content: attr(data-label);
+  .table-stack .table-stack-label {
+    display: block;
     flex-shrink: 0;
     color: var(--lt-muted);
     font-family: var(--bs-body-font-family);
@@ -1120,6 +1124,42 @@ a.tag-chip[aria-current="true"] .tag-chip-count {
   color: var(--lt-on-primary);
 }
 
+.filter-toggle {
+  cursor: pointer;
+}
+
+.filter-toggle:hover,
+.filter-toggle:focus-visible {
+  border-color: var(--lt-primary);
+  color: var(--lt-primary-text);
+}
+
+.filter-toggle[aria-pressed="true"],
+.filter-toggle[aria-pressed="true"]:hover,
+.filter-toggle[aria-pressed="true"]:focus-visible {
+  border-color: var(--lt-primary);
+  background-color: var(--lt-primary-soft);
+  color: var(--lt-primary-text);
+  box-shadow: inset 0 0 0 1px var(--lt-primary);
+}
+
+.filter-toggle[aria-pressed="true"] .bi {
+  color: var(--lt-primary-text);
+}
+
+.vault-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+}
+
+.vault-filter-label {
+  color: var(--lt-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .tag-row {
   display: flex;
   flex-wrap: wrap;
@@ -1262,9 +1302,16 @@ a.page-link:hover,
 a.page-link:focus-visible,
 a.tag-chip:hover,
 a.tag-chip:focus-visible,
+.filter-toggle:hover,
+.filter-toggle:focus-visible,
 .vault-favorite-toggle:hover,
 .vault-favorite-toggle:focus-visible {
   box-shadow: var(--lt-glow-shadow);
+}
+
+.filter-toggle[aria-pressed="true"]:hover,
+.filter-toggle[aria-pressed="true"]:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--lt-primary), var(--lt-glow-shadow);
 }
 
 .vault-card:hover,
@@ -1292,7 +1339,8 @@ a.tag-chip:focus-visible,
   .vault-favorite-toggle,
   .vault-card,
   a.page-link,
-  a.tag-chip {
+  a.tag-chip,
+  .filter-toggle {
     transition: color 0.2s ease, border-color 0.2s ease, background-color 160ms ease-out, box-shadow 160ms ease-out, transform 160ms ease-out;
   }
 
@@ -1308,6 +1356,8 @@ a.tag-chip:focus-visible,
   a.page-link:focus-visible,
   a.tag-chip:hover,
   a.tag-chip:focus-visible,
+  .filter-toggle:hover,
+  .filter-toggle:focus-visible,
   .vault-favorite-toggle:hover,
   .vault-favorite-toggle:focus-visible,
   .vault-card:hover,
@@ -1321,6 +1371,7 @@ a.tag-chip:focus-visible,
   .navbar-toggler:active,
   a.page-link:active,
   a.tag-chip:active,
+  .filter-toggle:active,
   .vault-favorite-toggle:active,
   .vault-card:active {
     transform: none;

@@ -99,31 +99,33 @@
       <h2 class="h5 fw-bold mb-3" id="recent-users-heading"><i class="bi bi-clock-history me-2 brand-accent" aria-hidden="true"></i>Recent users</h2>
       {% if recent_users %}
         <div class="table-responsive">
-          <table class="table table-stack align-middle mb-0">
+          <table class="table table-stack align-middle mb-0" role="table">
             <caption class="visually-hidden">The 10 newest accounts</caption>
-            <thead>
-              <tr>
-                <th scope="col">Username</th>
-                <th scope="col">Email</th>
-                <th scope="col">Role</th>
-                <th scope="col">Date joined</th>
-                <th scope="col">Status</th>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Username</th>
+                <th scope="col" role="columnheader">Email</th>
+                <th scope="col" role="columnheader">Role</th>
+                <th scope="col" role="columnheader">Date joined</th>
+                <th scope="col" role="columnheader">Status</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {% for member in recent_users %}
-                <tr>
-                  <td class="fw-semibold text-break" data-label="Username">{{ member.username }}</td>
-                  <td class="text-break" data-label="Email">{{ member.email }}</td>
-                  <td data-label="Role">
+                <tr role="row">
+                  <td class="fw-semibold text-break" role="cell"><span class="table-stack-label" aria-hidden="true">Username</span>{{ member.username }}</td>
+                  <td class="text-break" role="cell"><span class="table-stack-label" aria-hidden="true">Email</span>{{ member.email }}</td>
+                  <td role="cell">
+                    <span class="table-stack-label" aria-hidden="true">Role</span>
                     {% if member.role == 'admin' %}
                       <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle">{{ member.get_role_display }}</span>
                     {% else %}
                       <span class="badge rounded-pill badge-soon">{{ member.get_role_display }}</span>
                     {% endif %}
                   </td>
-                  <td class="text-nowrap" data-label="Date joined">{{ member.date_joined|date:"M j, Y" }}</td>
-                  <td data-label="Status">
+                  <td class="text-nowrap" role="cell"><span class="table-stack-label" aria-hidden="true">Date joined</span>{{ member.date_joined|date:"M j, Y" }}</td>
+                  <td role="cell">
+                    <span class="table-stack-label" aria-hidden="true">Status</span>
                     {% if member.is_active %}
                       <span class="text-nowrap"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Active</span>
                     {% else %}

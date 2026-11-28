@@ -488,7 +488,7 @@ class ModerationTests(TestCase):
         page = response.context['page']
         self.assertEqual(len(page.object_list), 10)
         self.assertEqual(page.paginator.count, 14)
-        self.assertContains(response, 'data-label="Owner">bruno</td>')
+        self.assertContains(response, '<span class="table-stack-label" aria-hidden="true">Owner</span>bruno</td>')
         self.assertContains(response, 'href="?page=2"')
 
     def test_search_by_word_and_by_owner(self):

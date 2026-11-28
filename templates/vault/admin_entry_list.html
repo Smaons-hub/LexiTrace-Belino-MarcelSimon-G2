@@ -25,24 +25,25 @@
     <div class="card mb-4" id="admin-entries">
       <div class="card-body p-4">
         <div class="table-responsive">
-          <table class="table table-stack align-middle mb-0">
+          <table class="table table-stack align-middle mb-0" role="table">
             <caption class="visually-hidden">Vault entries, newest first</caption>
-            <thead>
-              <tr>
-                <th scope="col">Word</th>
-                <th scope="col">Owner</th>
-                <th scope="col">Created</th>
-                <th scope="col">Tags</th>
-                <th scope="col"><span class="visually-hidden">Actions</span></th>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Word</th>
+                <th scope="col" role="columnheader">Owner</th>
+                <th scope="col" role="columnheader">Created</th>
+                <th scope="col" role="columnheader">Tags</th>
+                <th scope="col" role="columnheader"><span class="visually-hidden">Actions</span></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {% for entry in page.object_list %}
-                <tr>
-                  <th scope="row" class="vault-word admin-entry-word" data-label="Word">{{ entry.word }}</th>
-                  <td class="text-break" data-label="Owner">{{ entry.user.username }}</td>
-                  <td class="text-nowrap" data-label="Created"><time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"M j, Y" }}</time></td>
-                  <td data-label="Tags">
+                <tr role="row">
+                  <th scope="row" class="vault-word admin-entry-word" role="rowheader"><span class="table-stack-label" aria-hidden="true">Word</span>{{ entry.word }}</th>
+                  <td class="text-break" role="cell"><span class="table-stack-label" aria-hidden="true">Owner</span>{{ entry.user.username }}</td>
+                  <td class="text-nowrap" role="cell"><span class="table-stack-label" aria-hidden="true">Created</span><time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"M j, Y" }}</time></td>
+                  <td role="cell">
+                    <span class="table-stack-label" aria-hidden="true">Tags</span>
                     {% if entry.tags.all %}
                       <ul class="tag-list">
                         {% for tag in entry.tags.all %}
@@ -53,7 +54,7 @@
                       <span class="text-body-secondary">None</span>
                     {% endif %}
                   </td>
-                  <td class="text-end table-stack-actions">
+                  <td class="text-end table-stack-actions" role="cell">
                     <a class="btn btn-outline-primary btn-sm" href="{% url 'vault:admin_entry_detail' entry.pk %}">View<span class="visually-hidden"> {{ entry.word }} by {{ entry.user.username }}</span></a>
                   </td>
                 </tr>
