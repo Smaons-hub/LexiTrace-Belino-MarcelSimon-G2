@@ -1,9 +1,12 @@
+from unittest import mock
+
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import DataError, IntegrityError, connection, transaction
 from django.test import Client, SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from accounts.models import User
+from accounts.models import SearchHistory, User
 
 from .forms import DUPLICATE_WORD_MESSAGE, FOREIGN_TAG_MESSAGE, TOO_MANY_TAGS_MESSAGE, VaultEntryForm
 from .models import (
@@ -11,6 +14,7 @@ from .models import (
     TAG_CHARACTERS_MESSAGE,
     TAG_MAX_LENGTH_MESSAGE,
     TAG_MIN_LENGTH_MESSAGE,
+    RemovalNotice,
     VaultEntry,
     VaultTag,
     normalise_tag_name,
@@ -488,7 +492,7 @@ class ModerationTests(TestCase):
         page = response.context['page']
         self.assertEqual(len(page.object_list), 10)
         self.assertEqual(page.paginator.count, 14)
-        self.assertContains(response, 'data-label="Owner">bruno</td>')
+        self.assertContains(response, '<span class="table-stack-label" aria-hidden="true">Owner</span>bruno</td>')
         self.assertContains(response, 'href="?page=2"')
 
     def test_search_by_word_and_by_owner(self):
@@ -514,3 +518,236 @@ class ModerationTests(TestCase):
         self.assertContains(response, 'Entry &quot;harbor&quot; by alice was removed.')
         self.assertFalse(VaultEntry.objects.filter(pk=self.entry.pk).exists())
         self.assertTrue(VaultTag.objects.filter(pk=self.tag.pk).exists())
+
+
+def query_count(client, url):
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(url)
+    return response.status_code, len(queries)
+
+
+class RemovalNoticeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = make_user('ada', role=User.Role.ADMIN)
+        cls.alice = make_user('alice')
+        cls.bruno = make_user('bruno')
+        cls.entry = make_entry(cls.alice, 'harbor')
+        cls.dashboard_url = reverse('accounts:learner_dashboard')
+
+    def setUp(self):
+        self.admin_client = Client()
+        self.admin_client.force_login(self.admin)
+        self.client.force_login(self.alice)
+
+    def remove_entry(self):
+        return self.admin_client.post(reverse('vault:admin_entry_delete', args=[self.entry.pk]), follow=True)
+
+    def make_notice(self):
+        return RemovalNotice.objects.create(learner=self.alice, removed_by=self.admin, word='harbor')
+
+    def dismiss_url(self, notice):
+        return reverse('vault:notice_dismiss', args=[notice.pk])
+
+    def test_admin_removal_deletes_the_entry_and_creates_exactly_one_notice(self):
+        response = self.remove_entry()
+        self.assertFalse(VaultEntry.objects.filter(pk=self.entry.pk).exists())
+        notice = RemovalNotice.objects.get()
+        self.assertEqual(
+            (notice.learner, notice.removed_by, notice.word, notice.dismissed_at),
+            (self.alice, self.admin, 'harbor', None),
+        )
+        self.assertContains(response, 'alice will see a notice on their dashboard.')
+
+    def test_failed_entry_delete_leaves_no_notice_and_keeps_the_entry(self):
+        failing_client = Client(raise_request_exception=False)
+        failing_client.force_login(self.admin)
+        with mock.patch.object(VaultEntry, 'delete', side_effect=RuntimeError('Forced test error')):
+            with self.assertLogs('django.request', level='ERROR'):
+                response = failing_client.post(reverse('vault:admin_entry_delete', args=[self.entry.pk]))
+        self.assertEqual(response.status_code, 500)
+        self.assertTrue(VaultEntry.objects.filter(pk=self.entry.pk).exists())
+        self.assertFalse(RemovalNotice.objects.exists())
+
+    def test_learner_sees_the_notice_on_the_dashboard(self):
+        notice = self.make_notice()
+        response = self.client.get(self.dashboard_url)
+        self.assertContains(response, 'id="removal-notices"')
+        self.assertContains(
+            response,
+            'An admin removed &ldquo;<span class="fw-semibold vault-word">harbor</span>&rdquo;',
+        )
+        self.assertContains(response, self.dismiss_url(notice))
+
+    def test_dismiss_with_post_hides_the_notice_and_sets_dismissed_at(self):
+        notice = self.make_notice()
+        response = self.client.post(self.dismiss_url(notice), follow=True)
+        self.assertRedirects(response, self.dashboard_url)
+        notice.refresh_from_db()
+        self.assertIsNotNone(notice.dismissed_at)
+        self.assertNotContains(response, 'id="removal-notices"')
+        self.assertContains(response, 'The notice about &quot;harbor&quot; was dismissed.')
+
+    def test_get_on_dismiss_gives_405_and_changes_nothing(self):
+        notice = self.make_notice()
+        self.assertEqual(self.client.get(self.dismiss_url(notice)).status_code, 405)
+        notice.refresh_from_db()
+        self.assertIsNone(notice.dismissed_at)
+
+    def test_another_learner_cannot_dismiss_the_notice(self):
+        notice = self.make_notice()
+        self.client.force_login(self.bruno)
+        self.assertEqual(self.client.post(self.dismiss_url(notice)).status_code, 404)
+        notice.refresh_from_db()
+        self.assertIsNone(notice.dismissed_at)
+
+    def test_admin_cannot_dismiss_a_notice(self):
+        notice = self.make_notice()
+        self.assertEqual(self.admin_client.post(self.dismiss_url(notice)).status_code, 403)
+        notice.refresh_from_db()
+        self.assertIsNone(notice.dismissed_at)
+
+    def test_dismissing_an_already_dismissed_notice_gives_404(self):
+        notice = self.make_notice()
+        self.client.post(self.dismiss_url(notice))
+        self.assertEqual(self.client.post(self.dismiss_url(notice)).status_code, 404)
+
+    def test_deleting_the_admin_keeps_the_notice_with_removed_by_null(self):
+        notice = self.make_notice()
+        self.admin.delete()
+        notice.refresh_from_db()
+        self.assertIsNone(notice.removed_by)
+        self.assertEqual(notice.learner, self.alice)
+
+    def test_deleting_the_learner_deletes_their_notices(self):
+        self.make_notice()
+        self.alice.delete()
+        self.assertFalse(RemovalNotice.objects.exists())
+
+
+class VaultIntegrityTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.learner = make_user('lena')
+        cls.entry = make_entry(cls.learner, 'harbor')
+
+    def assert_rejected_by(self, constraint_name, create):
+        with self.assertRaisesMessage(IntegrityError, constraint_name):
+            with transaction.atomic():
+                create()
+
+    def constraint(self, model, name):
+        return next(constraint for constraint in model._meta.constraints if constraint.name == name)
+
+    def test_database_rejects_a_word_shorter_than_two_characters(self):
+        self.assert_rejected_by('vault_entry_word_min_length', lambda: make_entry(self.learner, 'a'))
+
+    def test_database_rejects_an_empty_meaning(self):
+        self.assert_rejected_by(
+            'vault_entry_meaning_min_length',
+            lambda: make_entry(self.learner, 'empty', meaning=''),
+        )
+
+    def test_database_rejects_a_meaning_longer_than_1000_characters(self):
+        self.assert_rejected_by(
+            'vault_entry_meaning_max_length',
+            lambda: make_entry(self.learner, 'long', meaning='m' * 1001),
+        )
+
+    def test_database_rejects_an_example_longer_than_500_characters(self):
+        self.assert_rejected_by(
+            'vault_entry_example_max_length',
+            lambda: make_entry(self.learner, 'long', example='e' * 501),
+        )
+
+    def test_database_rejects_a_memory_anchor_longer_than_500_characters(self):
+        self.assert_rejected_by(
+            'vault_entry_anchor_max_length',
+            lambda: make_entry(self.learner, 'long', memory_anchor='a' * 501),
+        )
+
+    def test_database_rejects_a_tag_name_shorter_than_two_characters(self):
+        self.assert_rejected_by(
+            'vault_tag_name_min_length',
+            lambda: VaultTag.objects.create(user=self.learner, name='a'),
+        )
+
+    def test_word_longer_than_60_is_blocked_by_the_column_and_the_check_constraint(self):
+        with self.assertRaises(DataError):
+            with transaction.atomic():
+                make_entry(self.learner, 'w' * 61)
+        constraint = self.constraint(VaultEntry, 'vault_entry_word_max_length')
+        with self.assertRaisesMessage(ValidationError, 'The word must be 60 characters or fewer.'):
+            constraint.validate(VaultEntry, VaultEntry(user=self.learner, word='w' * 61, meaning='m'))
+
+    def test_tag_name_longer_than_30_is_blocked_by_the_column_and_the_check_constraint(self):
+        with self.assertRaises(DataError):
+            with transaction.atomic():
+                VaultTag.objects.create(user=self.learner, name='t' * 31)
+        constraint = self.constraint(VaultTag, 'vault_tag_name_max_length')
+        with self.assertRaisesMessage(ValidationError, TAG_MAX_LENGTH_MESSAGE):
+            constraint.validate(VaultTag, VaultTag(user=self.learner, name='t' * 31))
+
+    def test_set_tags_with_six_tags_raises_validation_error_and_sets_nothing(self):
+        tags = [VaultTag.objects.create(user=self.learner, name=f'tag {number}') for number in range(6)]
+        with self.assertRaisesMessage(ValidationError, TOO_MANY_TAGS_MESSAGE):
+            self.entry.set_tags(tags)
+        self.assertEqual(self.entry.tags.count(), 0)
+
+    def test_set_tags_with_five_tags_is_allowed(self):
+        tags = [VaultTag.objects.create(user=self.learner, name=f'tag {number}') for number in range(5)]
+        self.entry.set_tags(tags)
+        self.assertEqual(self.entry.tags.count(), 5)
+
+
+class QueryCountTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = make_user('ada', role=User.Role.ADMIN)
+        cls.lena = make_user('lena')
+        cls.omar = make_user('omar')
+        for number in range(3):
+            VaultTag.objects.create(user=cls.lena, name=f'tag {number}')
+        VaultTag.objects.create(user=cls.omar, name='travel')
+
+    def add_entries(self, user, count, start=0):
+        tags = list(user.vault_tags.all()[:3])
+        for number in range(start, start + count):
+            entry = make_entry(user, f'word{chr(97 + number // 26)}{chr(97 + number % 26)}')
+            entry.set_tags(tags)
+
+    def assert_flat(self, url, grow):
+        few = query_count(self.client, url)
+        grow()
+        many = query_count(self.client, url)
+        self.assertEqual((few[0], many[0]), (200, 200))
+        self.assertEqual(few[1], many[1], f'{url} went from {few[1]} to {many[1]} queries')
+
+    def test_vault_list_query_count_does_not_grow_with_entries(self):
+        self.client.force_login(self.lena)
+        self.add_entries(self.lena, 2)
+        self.assert_flat(LIST_URL, lambda: self.add_entries(self.lena, 10, start=2))
+
+    def test_learner_dashboard_query_count_does_not_grow_with_data(self):
+        self.client.force_login(self.lena)
+        self.add_entries(self.lena, 1)
+        SearchHistory.objects.create(user=self.lena, query='first search')
+        RemovalNotice.objects.create(learner=self.lena, removed_by=self.admin, word='first')
+
+        def grow():
+            self.add_entries(self.lena, 10, start=1)
+            for number in range(5):
+                SearchHistory.objects.create(user=self.lena, query=f'search {number}')
+                RemovalNotice.objects.create(learner=self.lena, removed_by=self.admin, word=f'word {number}')
+
+        self.assert_flat(reverse('accounts:learner_dashboard'), grow)
+
+    def test_admin_entry_list_query_count_does_not_grow_with_entries(self):
+        self.client.force_login(self.admin)
+        self.add_entries(self.lena, 2)
+
+        def grow():
+            self.add_entries(self.lena, 4, start=2)
+            self.add_entries(self.omar, 4)
+
+        self.assert_flat(reverse('vault:admin_entry_list'), grow)

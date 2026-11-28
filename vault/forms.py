@@ -1,9 +1,15 @@
 from django import forms
 
-from .models import MAX_TAGS_PER_ENTRY, VaultEntry, VaultTag, normalise_tag_name, tag_name_problem
+from .models import (
+    MAX_TAGS_PER_ENTRY,
+    TOO_MANY_TAGS_MESSAGE,
+    VaultEntry,
+    VaultTag,
+    normalise_tag_name,
+    tag_name_problem,
+)
 
 DUPLICATE_WORD_MESSAGE = 'This word is already in your vault.'
-TOO_MANY_TAGS_MESSAGE = 'A word can have at most 5 tags.'
 FOREIGN_TAG_MESSAGE = 'Choose tags from your own list.'
 
 
