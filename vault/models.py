@@ -4,7 +4,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, MinLengthValidator, RegexValidator
 from django.db import IntegrityError, models, transaction
-from django.db.models.functions import Lower
+from django.db.models.functions import Length, Lower
+from django.db.models.lookups import GreaterThanOrEqual, LessThanOrEqual
 
 # Create your models here.
 
@@ -29,6 +30,10 @@ TAG_CHARACTERS_MESSAGE = 'Use only letters, numbers, spaces and hyphens.'
 TAG_CONTENT_MESSAGE = 'A tag needs at least one letter or number.'
 TAG_MIN_LENGTH_MESSAGE = 'A tag must be at least 2 characters long.'
 TAG_MAX_LENGTH_MESSAGE = 'A tag must be 30 characters or fewer.'
+TOO_MANY_TAGS_MESSAGE = 'A word can have at most 5 tags.'
+WORD_MAX_LENGTH = 60
+MEANING_MAX_LENGTH = 1000
+NOTE_MAX_LENGTH = 500
 TAG_CHARACTERS_PATTERN = re.compile(r'(?:[^\W_]|[ \-])+')
 TAG_CONTENT_PATTERN = re.compile(r'[^\W_]')
 
@@ -84,6 +89,16 @@ class VaultTag(models.Model):
                 Lower('name'),
                 name=TAG_UNIQUE_CONSTRAINT,
                 violation_error_message='You already have a tag with this name.',
+            ),
+            models.CheckConstraint(
+                condition=GreaterThanOrEqual(Length('name'), TAG_MIN_LENGTH),
+                name='vault_tag_name_min_length',
+                violation_error_message=TAG_MIN_LENGTH_MESSAGE,
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length('name'), TAG_MAX_LENGTH),
+                name='vault_tag_name_max_length',
+                violation_error_message=TAG_MAX_LENGTH_MESSAGE,
             ),
         ]
 
@@ -149,6 +164,36 @@ class VaultEntry(models.Model):
                 name='vault_entry_unique_word_per_user',
                 violation_error_message='This word is already in your vault.',
             ),
+            models.CheckConstraint(
+                condition=GreaterThanOrEqual(Length('word'), WORD_MIN_LENGTH),
+                name='vault_entry_word_min_length',
+                violation_error_message='The word must be at least 2 characters long.',
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length('word'), WORD_MAX_LENGTH),
+                name='vault_entry_word_max_length',
+                violation_error_message='The word must be 60 characters or fewer.',
+            ),
+            models.CheckConstraint(
+                condition=GreaterThanOrEqual(Length('meaning'), 1),
+                name='vault_entry_meaning_min_length',
+                violation_error_message='Enter the meaning of the word.',
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length('meaning'), MEANING_MAX_LENGTH),
+                name='vault_entry_meaning_max_length',
+                violation_error_message='The meaning must be 1000 characters or fewer.',
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length('example'), NOTE_MAX_LENGTH),
+                name='vault_entry_example_max_length',
+                violation_error_message='The example must be 500 characters or fewer.',
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length('memory_anchor'), NOTE_MAX_LENGTH),
+                name='vault_entry_anchor_max_length',
+                violation_error_message='The memory anchor must be 500 characters or fewer.',
+            ),
         ]
         indexes = [
             models.Index(fields=['user', '-created_at'], name='vault_entry_user_created_idx'),
@@ -170,6 +215,8 @@ class VaultEntry(models.Model):
 
     def set_tags(self, tags):
         tags = list(tags)
+        if len({tag.pk for tag in tags}) > MAX_TAGS_PER_ENTRY:
+            raise ValidationError({'tags': TOO_MANY_TAGS_MESSAGE}, code='too_many_tags')
         if any(tag.user_id != self.user_id for tag in tags):
             raise ValidationError({'tags': 'You can only use your own tags.'}, code='foreign_tag')
         self.tags.set(tags)

@@ -3,15 +3,15 @@ from datetime import timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from .decorators import role_required
 from .forms import LoginForm, ProfileForm, RegisterForm, SearchForm
-from .models import SearchHistory, User
+from .models import SEARCH_UNIQUE_CONSTRAINT, SearchHistory, User
 from .services import (
     get_daily_review,
     get_removal_notices,
@@ -26,12 +26,18 @@ SEARCH_HISTORY_LIMIT = 20
 # Create your views here.
 
 
+ALREADY_LOGGED_IN_MESSAGE = 'You are already logged in.'
+
+
+@require_safe
 def home(request):
     return render(request, 'accounts/home.html')
 
 
+@require_http_methods(['GET', 'POST'])
 def register(request):
     if request.user.is_authenticated:
+        messages.info(request, ALREADY_LOGGED_IN_MESSAGE)
         return redirect('accounts:dashboard')
     if request.method == 'POST':
         form = RegisterForm(request.POST)
@@ -49,6 +55,12 @@ class UserLoginView(LoginView):
     template_name = 'accounts/login.html'
     authentication_form = LoginForm
     redirect_authenticated_user = True
+    http_method_names = ['get', 'post', 'head']
+
+    def dispatch(self, request, *args, **kwargs):
+        if self.redirect_authenticated_user and request.user.is_authenticated:
+            messages.info(request, ALREADY_LOGGED_IN_MESSAGE)
+        return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
         response = super().form_valid(form)
@@ -68,6 +80,7 @@ class UserLogoutView(LogoutView):
 
 
 @login_required
+@require_safe
 def dashboard(request):
     if request.user.role == User.Role.ADMIN:
         return redirect('accounts:admin_dashboard')
@@ -82,6 +95,7 @@ def search_panel_context(request):
 
 
 @role_required(User.Role.LEARNER)
+@require_safe
 def learner_dashboard(request):
     return render(request, 'accounts/learner_dashboard.html', {
         **search_panel_context(request),
@@ -92,6 +106,7 @@ def learner_dashboard(request):
 
 
 @role_required(User.Role.ADMIN)
+@require_safe
 def admin_dashboard(request):
     week_ago = timezone.now() - timedelta(days=7)
     stats = User.objects.aggregate(
@@ -124,11 +139,17 @@ def search_submit(request):
     history = request.user.search_history
     with transaction.atomic():
         existing = history.select_for_update().filter(query__iexact=query).first()
-        if existing:
+        if existing is None:
+            try:
+                with transaction.atomic():
+                    history.create(query=query)
+            except IntegrityError as error:
+                if SEARCH_UNIQUE_CONSTRAINT not in str(error):
+                    raise
+                existing = history.select_for_update().get(query__iexact=query)
+        if existing is not None:
             existing.created_at = timezone.now()
             existing.save(update_fields=['created_at'])
-        else:
-            history.create(query=query)
         keep = history.values_list('pk', flat=True)[:SEARCH_HISTORY_LIMIT]
         history.exclude(pk__in=list(keep)).delete()
     messages.success(request, f'Search for "{query}" saved. Dictionary results are not available yet.')
@@ -136,26 +157,33 @@ def search_submit(request):
 
 
 @login_required
-@require_POST
+@require_http_methods(['GET', 'POST'])
 def search_delete(request, pk):
     entry = get_object_or_404(SearchHistory, pk=pk, user=request.user)
-    entry.delete()
-    messages.success(request, f'Removed "{entry.query}" from your recent searches.')
-    return redirect('accounts:dashboard')
+    if request.method == 'POST':
+        entry.delete()
+        messages.success(request, f'Removed "{entry.query}" from your recent searches.')
+        return redirect('accounts:dashboard')
+    return render(request, 'accounts/search_confirm_delete.html', {'entry': entry})
 
 
 @login_required
-@require_POST
+@require_http_methods(['GET', 'POST'])
 def search_clear(request):
-    deleted, _ = request.user.search_history.all().delete()
-    if deleted:
-        messages.success(request, 'Your recent searches have been cleared.')
-    else:
-        messages.info(request, 'You have no recent searches to clear.')
-    return redirect('accounts:dashboard')
+    if request.method == 'POST':
+        deleted, _ = request.user.search_history.all().delete()
+        if deleted:
+            messages.success(request, 'Your recent searches have been cleared.')
+        else:
+            messages.info(request, 'You have no recent searches to clear.')
+        return redirect('accounts:dashboard')
+    return render(request, 'accounts/search_confirm_clear.html', {
+        'search_count': request.user.search_history.count(),
+    })
 
 
 @login_required
+@require_safe
 def profile(request):
     vault_counts = None
     if request.user.role == User.Role.LEARNER:
@@ -164,6 +192,7 @@ def profile(request):
 
 
 @login_required
+@require_http_methods(['GET', 'POST'])
 def profile_edit(request):
     account = User.objects.get(pk=request.user.pk)
     if request.method == 'POST':

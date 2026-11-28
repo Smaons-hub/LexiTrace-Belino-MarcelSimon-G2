@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Clear recent searches · LexiTrace{% endblock %}
+
+{% block content %}
+<section class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-8 col-xl-7">
+      <a class="d-inline-block mb-3" href="{% url 'accounts:dashboard' %}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to the dashboard</a>
+      <div class="card" id="search-clear-confirm">
+        <div class="card-body p-4 p-sm-5">
+          {% if search_count %}
+            <h1 class="h3 fw-bold mb-3">Clear all recent searches?</h1>
+            <p class="mb-4" id="search-clear-count">You are about to remove {{ search_count }} search{{ search_count|pluralize:"es" }} from your history.</p>
+            <p class="vault-warning mb-4" id="search-clear-note"><i class="bi bi-exclamation-triangle-fill flex-shrink-0" aria-hidden="true"></i><span>This cannot be undone. Your whole search history will be removed.</span></p>
+            <form method="post" id="search-clear-form">
+              {% csrf_token %}
+              <div class="d-flex flex-column flex-sm-row gap-2">
+                <button type="submit" class="btn btn-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Clear all</button>
+                <a class="btn btn-outline-primary" href="{% url 'accounts:dashboard' %}">Cancel</a>
+              </div>
+            </form>
+          {% else %}
+            <h1 class="h3 fw-bold mb-3">Nothing to clear</h1>
+            <p class="text-body-secondary mb-4" id="search-clear-empty">You have no recent searches to clear.</p>
+            <a class="btn btn-primary" href="{% url 'accounts:dashboard' %}">Back to the dashboard</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

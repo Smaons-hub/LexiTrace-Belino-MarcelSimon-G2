@@ -59,7 +59,8 @@ class ProfileTests(TestCase):
         return data
 
     def post_edit(self, data, **files):
-        return self.client.post(self.edit_url, {**data, **files})
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(self.edit_url, {**data, **files})
 
     def photo_path(self):
         self.learner.refresh_from_db()
