@@ -10,6 +10,7 @@ from .views import (
     entry_list,
     entry_toggle_favorite,
     entry_update,
+    notice_dismiss,
     tag_delete,
     tag_list,
 )
@@ -21,6 +22,7 @@ urlpatterns = [
     path('new/', entry_create, name='create'),
     path('tags/', tag_list, name='tag_list'),
     path('tags/<int:pk>/delete/', tag_delete, name='tag_delete'),
+    path('notices/<int:pk>/dismiss/', notice_dismiss, name='notice_dismiss'),
     path('admin/entries/', admin_entry_list, name='admin_entry_list'),
     path('admin/entries/<int:pk>/', admin_entry_detail, name='admin_entry_detail'),
     path('admin/entries/<int:pk>/delete/', admin_entry_delete, name='admin_entry_delete'),
