@@ -78,7 +78,7 @@ An admin cannot create or edit vault entries, and gets a 403 page on the learner
 **Look and feel**
 
 - A library theme with light and dark mode. It follows the system setting and remembers your choice.
-- Friendly 403 and 404 pages.
+- Friendly 400, 403, 404 and 500 pages, and a friendly page when a form has expired (CSRF failure).
 - Layouts that work at phone width.
 
 ## Tech stack
@@ -88,6 +88,7 @@ An admin cannot create or edit vault entries, and gets a 403 page on the learner
 - PostgreSQL on Supabase (through the Session pooler), with `psycopg2-binary`
 - `python-decouple` for settings from `.env`
 - Pillow for profile-photo validation
+- WhiteNoise to serve the static files (CSS, JavaScript and images)
 - Bootstrap 5.3 and Bootstrap Icons (CDN), and the Lora font (Google Fonts)
 
 ## Project structure
@@ -113,7 +114,7 @@ LexiTrace/
 │   ├── views.py              Learner vault views and admin moderation views
 │   ├── migrations/
 │   └── tests.py              Vault tests
-├── config/                   Django project settings and root URLs
+├── config/                   Django project settings, root URLs, CSRF failure view and test runner
 ├── docs/
 │   ├── erd.md                Entity relationship diagram and business rules
 │   └── LexiTrace-Belino-MarcelSimon-G2-PD2.pdf   PD2 completion report
@@ -123,7 +124,7 @@ LexiTrace/
 │   └── img/                  Favicon and wallpaper pattern
 ├── templates/
 │   ├── base.html             Shared layout, navigation and messages
-│   ├── 403.html, 404.html    Error pages
+│   ├── 400.html, 403.html, 404.html, 500.html, 403_csrf.html   Error pages
 │   ├── partials/             Form fields, avatar, search panel, daily review card
 │   ├── accounts/             Home, auth, dashboard and profile pages
 │   └── vault/                Vault, tag and moderation pages
@@ -183,15 +184,28 @@ The commands below are for Windows. Notes for macOS and Linux follow each step w
    python manage.py runserver
    ```
 
+## Running with DEBUG=False
+
+`DEBUG=False` is the default in `.env.example`. With it, Django never shows its debug or traceback pages; visitors see the friendly 400, 403, 404 and 500 pages instead. Set `DEBUG=True` in your `.env` only while developing, when you want Django's detailed error pages.
+
+No extra step is needed to run with `DEBUG=False`:
+
+```bash
+python manage.py runserver
+```
+
+- **Static files** (CSS, JavaScript and images) are served by WhiteNoise straight from the `static/` folder, so `collectstatic` is not needed. If you do run `python manage.py collectstatic`, the files are copied to `staticfiles/`, which is ignored by Git.
+- **Media files** (uploaded profile photos in `media/`) are served by Django itself in both modes. This is meant for local use only; a public deployment should serve `media/` from the web server or a storage service instead.
+
 ## Running the tests
 
 The tests use Django's `TestCase` and `SimpleTestCase`. They create their own users and rows and run against a separate test database on the same PostgreSQL server, never against your real data.
 
 ```bash
-python manage.py test --keepdb
+python manage.py test
 ```
 
-`--keepdb` keeps the test database between runs. This is needed with the Supabase Session pooler, which can keep a connection open to the test database and block Django from deleting it at the end. Profile-photo tests write to a temporary folder that is removed afterwards.
+No extra flags are needed. The project's test runner (`config/test_runner.py`) always keeps the test database and reuses it on the next run, because the Supabase Session pooler can keep a connection open to the test database and block Django from deleting it. The first run creates the test database; later runs print "Using existing test database". Profile-photo tests write to a temporary folder that is removed afterwards.
 
 ## Testing on a phone on the same Wi-Fi
 
