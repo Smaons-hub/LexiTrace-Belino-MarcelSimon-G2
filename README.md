@@ -106,7 +106,7 @@ LexiTrace/
 │   ├── views.py              Home, auth, dashboards, search history and profile views
 │   ├── migrations/
 │   ├── templatetags/ui.py    add_class form filter
-│   └── tests/                Account, dashboard and service tests
+│   └── tests/                Account, dashboard, service, search history, error page, integrity, HTTP method and accessibility tests
 ├── vault/                    Personal Vault app
 │   ├── forms.py              Entry form with tags
 │   ├── models.py             VaultEntry and VaultTag
@@ -117,7 +117,8 @@ LexiTrace/
 ├── config/                   Django project settings, root URLs, CSRF failure view and test runner
 ├── docs/
 │   ├── erd.md                Entity relationship diagram and business rules
-│   └── LexiTrace-Belino-MarcelSimon-G2-PD2.pdf   PD2 completion report
+│   ├── LexiTrace-Belino-MarcelSimon-G2-PD2.pdf   PD2 completion report
+│   └── LexiTrace-Belino-MarcelSimon-G2-PD3.pdf   PD3 completion report
 ├── static/
 │   ├── css/theme.css         Library theme, light and dark palettes
 │   ├── js/theme.js           Theme toggle
@@ -199,13 +200,28 @@ python manage.py runserver
 
 ## Running the tests
 
-The tests use Django's `TestCase` and `SimpleTestCase`. They create their own users and rows and run against a separate test database on the same PostgreSQL server, never against your real data.
+Run the whole suite with one plain command, no extra flags:
 
 ```bash
 python manage.py test
 ```
 
-No extra flags are needed. The project's test runner (`config/test_runner.py`) always keeps the test database and reuses it on the next run, because the Supabase Session pooler can keep a connection open to the test database and block Django from deleting it. The first run creates the test database; later runs print "Using existing test database". Profile-photo tests write to a temporary folder that is removed afterwards.
+The tests use Django's `TestCase` and `SimpleTestCase`. They create their own users and rows and run against a separate test database on the same Supabase PostgreSQL server, never against your real data and never on SQLite. A full run of the 164 tests takes about 9 to 10 minutes, because every query goes over the network to Supabase.
+
+**The test database is reused on purpose.** The project's test runner (`config/test_runner.py`) always keeps the test database and reuses it on the next run. The Supabase Session pooler can keep a connection open to the test database, which blocks Django from deleting it at the end of a run and makes the next plain run stop with "database already exists". Keeping it avoids that. The first run creates the test database; later runs print "Using existing test database" and only apply new migrations. Each test still runs inside its own transaction that is rolled back, so no test data is left behind.
+
+**What the suite covers** (`vault/tests.py` and `accounts/tests/`):
+
+- **Personal Vault:** create, edit, delete and favorite words; tags and the 5-tag limit; search, filters, sorting and pagination; tag management; admin moderation; the removal notice a learner gets when an admin removes a word (atomic removal, dismiss, and who may dismiss).
+- **Access control:** login required, 403 for the wrong role, 404 for another user's words, tags, searches and notices, and CSRF protection.
+- **Accounts:** registration, login and logout, profiles, contact-number and photo validation, and the atomic profile save that never leaves orphan photo files.
+- **Search history:** saving, length limits, case-insensitive duplicates (including two identical searches at the same moment), the 20-search limit, and the delete and clear confirmations.
+- **Database integrity:** every check and unique constraint rejects bad rows even when the forms are bypassed.
+- **Error pages:** the custom 400, 404, 500 and expired-form (CSRF) pages with `DEBUG=False`.
+- **HTTP methods:** PUT and DELETE get 405, HEAD works on read-only pages.
+- **Performance and accessibility:** flat query counts on the vault list, the learner dashboard and the moderation list; live regions for messages, the Favorites toggle and the table roles.
+
+Tests that upload profile photos write to a temporary folder that is removed afterwards.
 
 ## Testing on a phone on the same Wi-Fi
 
@@ -229,24 +245,27 @@ No extra flags are needed. The project's test runner (`config/test_runner.py`) a
 
 ## Branching workflow
 
-- `main` is the stable branch.
+- `main` is the stable branch. Nothing is committed to it directly.
 - `develop` is the integration branch.
-- Each feature is built on its own `feature/...` branch and merged into `develop` through a pull request.
-- Merged feature branches are kept, not deleted.
+- Work branches are created from `develop` and named `fix/<issue>`, `hardening/<area>` or `test/<area>`.
+- Every work branch is merged into `develop` through a pull request.
+- Once per increment, one pull request goes from `develop` into `main`.
+- Merged branches are kept, not deleted.
 
 ## Test accounts
 
-Two test accounts, TestAdmin (admin) and CoolSmith (learner), are listed in the [PD2 completion report](docs/LexiTrace-Belino-MarcelSimon-G2-PD2.pdf). The report holds throwaway test passwords for those two accounts only; no real credentials are stored in this repository.
+Two test accounts, TestAdmin (admin) and CoolSmith (learner), are listed in the [PD2 completion report](docs/LexiTrace-Belino-MarcelSimon-G2-PD2.pdf). The hardening work and the test results are described in the [PD3 completion report](docs/LexiTrace-Belino-MarcelSimon-G2-PD3.pdf). The PD2 report holds throwaway test passwords for those two accounts only; no real credentials are stored in this repository.
 
 ## Known limitations
 
-- When an admin deletes an entry, the learner is not notified.
-- On phones, the stacked tables (the moderation list and the recent users table) may be read as plain text by some screen readers.
-- Messages in the message area may not be announced by screen readers when a page loads.
-- Contextual search is not built yet. The dashboard search only saves your searches.
+- Contextual search is not built yet (ISS-05). The dashboard search only saves your searches.
+- Media files (profile photos) are served by Django for local use only. A deployment should move them to proper storage.
+- Production security settings (HTTPS redirect, HSTS, secure cookies and a real email backend) are not configured, because the project runs locally over HTTP. `python manage.py check --deploy` lists them.
+- The test suite takes about 9 to 10 minutes, because it runs against the remote Supabase database.
 
 ## Next increment ideas
 
 - Renaming a tag.
-- Notifying the learner when an admin removes one of their entries.
 - Contextual search: paste a sentence and get the meaning that fits.
+- A mobile layout preview.
+- Moving profile photos to Supabase Storage.
