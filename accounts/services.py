@@ -8,6 +8,7 @@ from vault.models import VaultEntry, VaultTag
 from .models import User
 
 RECENT_WORDS_SHOWN = 3
+REMOVAL_NOTICES_SHOWN = 5
 TOP_LEARNERS_SHOWN = 5
 
 
@@ -18,6 +19,13 @@ def get_daily_review(user):
         return None
     index = (timezone.localdate().toordinal() + user.pk) % count
     return entries[index]
+
+
+def get_removal_notices(user):
+    notices = user.removal_notices.filter(dismissed_at__isnull=True)
+    total = notices.count()
+    shown = list(notices[:REMOVAL_NOTICES_SHOWN]) if total else []
+    return {'shown': shown, 'more': total - len(shown)}
 
 
 def get_vault_counts(user):

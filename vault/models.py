@@ -173,3 +173,30 @@ class VaultEntry(models.Model):
         if any(tag.user_id != self.user_id for tag in tags):
             raise ValidationError({'tags': 'You can only use your own tags.'}, code='foreign_tag')
         self.tags.set(tags)
+
+
+class RemovalNotice(models.Model):
+    learner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='removal_notices',
+    )
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='+',
+    )
+    word = models.CharField(max_length=60)
+    created_at = models.DateTimeField(auto_now_add=True)
+    dismissed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ('-created_at', '-pk')
+        indexes = [
+            models.Index(fields=['learner', 'dismissed_at'], name='vault_notice_learner_idx'),
+        ]
+
+    def __str__(self):
+        return self.word

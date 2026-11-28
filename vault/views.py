@@ -6,6 +6,7 @@ from django.db.models import Count, Q
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_POST
 
@@ -13,7 +14,7 @@ from accounts.decorators import role_required
 from accounts.models import User
 
 from .forms import DUPLICATE_WORD_MESSAGE, VaultEntryForm
-from .models import VaultEntry, VaultTag
+from .models import RemovalNotice, VaultEntry, VaultTag
 
 # Create your views here.
 
@@ -250,7 +251,23 @@ def admin_entry_delete(request, pk):
     if request.method == 'POST':
         word = entry.word
         username = entry.user.username
-        entry.delete()
-        messages.success(request, f'Entry "{word}" by {username} was removed.')
+        with transaction.atomic():
+            RemovalNotice.objects.create(learner_id=entry.user_id, removed_by=request.user, word=word)
+            entry.delete()
+        messages.success(
+            request,
+            f'Entry "{word}" by {username} was removed. {username} will see a notice on their dashboard.',
+        )
         return redirect('vault:admin_entry_list')
     return render(request, 'vault/admin_entry_confirm_delete.html', {'entry': entry})
+
+
+@login_required
+@role_required(User.Role.LEARNER)
+@require_POST
+def notice_dismiss(request, pk):
+    notice = get_object_or_404(RemovalNotice, pk=pk, learner=request.user, dismissed_at__isnull=True)
+    notice.dismissed_at = timezone.now()
+    notice.save(update_fields=['dismissed_at'])
+    messages.success(request, f'The notice about "{notice.word}" was dismissed.')
+    return redirect('accounts:learner_dashboard')
