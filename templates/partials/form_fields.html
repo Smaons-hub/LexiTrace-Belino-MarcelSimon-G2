@@ -18,7 +18,7 @@
       {{ field|add_class:"form-check-input" }}
       <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
       {% if field.help_text %}
-        <div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text|safe }}</div>
+        <div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text }}</div>
       {% endif %}
       {% if field.errors %}
         <div id="{{ field.auto_id }}_error">
@@ -40,7 +40,7 @@
         {% endfor %}
       </div>
       {% if field.help_text %}
-        <div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text|safe }}</div>
+        <div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text }}</div>
       {% endif %}
       {% if field.errors %}
         <div id="{{ field.auto_id }}_error">
@@ -61,7 +61,7 @@
         {{ field|add_class:"form-control" }}
       {% endif %}
       {% if field.help_text %}
-        <div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text|safe }}</div>
+        <div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text }}</div>
       {% endif %}
       {% if field.errors %}
         <div id="{{ field.auto_id }}_error">

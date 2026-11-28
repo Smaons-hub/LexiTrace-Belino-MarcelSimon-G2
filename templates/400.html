@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Bad request · LexiTrace{% endblock %}
+
+{% block content %}
+<section class="container">
+  <div class="card error-page" id="error-page">
+    <div class="card-body p-4 p-sm-5 text-center">
+      <span class="error-icon mb-4" aria-hidden="true"><i class="bi bi-question-diamond"></i></span>
+      <p class="text-body-secondary fw-semibold mb-1">Error 400</p>
+      <h1 class="h2 fw-bold mb-3">We couldn&rsquo;t read that request</h1>
+      <p class="text-body-secondary mb-4">Something in the address or the form didn&rsquo;t make sense to us. Head back to the start and try again.</p>
+      <a class="btn btn-primary" id="error-back-link" href="{% url 'accounts:home' %}"><i class="bi bi-house me-2" aria-hidden="true"></i>Go to the home page</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

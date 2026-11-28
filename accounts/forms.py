@@ -1,7 +1,7 @@
 import re
 
 from django import forms
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, password_validation
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import FileExtensionValidator
@@ -32,6 +32,7 @@ class RegisterForm(UserCreationForm):
             field.widget.attrs.pop('autofocus', None)
             field.widget.attrs.update(self.field_attrs.get(name, {}))
         self.fields['first_name'].widget.attrs['autofocus'] = True
+        self.fields['password1'].help_text = ' '.join(password_validation.password_validators_help_texts())
 
     def clean_username(self):
         username = self.cleaned_data['username']
