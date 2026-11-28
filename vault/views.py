@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from accounts.decorators import role_required
 from accounts.models import User
@@ -63,6 +63,7 @@ def list_url(query='', favorites_only=False, tag=None, sort=DEFAULT_SORT):
 
 @login_required
 @role_required(User.Role.LEARNER)
+@require_safe
 def entry_list(request):
     user_tags = list(request.user.vault_tags.annotate(entry_count=Count('entries')))
     requested_tag = request.GET.get('tag', '')
@@ -113,6 +114,7 @@ def entry_list(request):
 
 @login_required
 @role_required(User.Role.LEARNER)
+@require_http_methods(['GET', 'POST'])
 def entry_create(request):
     if request.method == 'POST':
         form = VaultEntryForm(request.POST, user=request.user)
@@ -129,6 +131,7 @@ def entry_create(request):
 
 @login_required
 @role_required(User.Role.LEARNER)
+@require_safe
 def entry_detail(request, pk):
     entry = get_object_or_404(
         VaultEntry.objects.prefetch_related('tags'),
@@ -140,6 +143,7 @@ def entry_detail(request, pk):
 
 @login_required
 @role_required(User.Role.LEARNER)
+@require_http_methods(['GET', 'POST'])
 def entry_update(request, pk):
     entry = get_object_or_404(VaultEntry, pk=pk, user=request.user)
     if request.method == 'POST':
@@ -157,6 +161,7 @@ def entry_update(request, pk):
 
 @login_required
 @role_required(User.Role.LEARNER)
+@require_http_methods(['GET', 'POST'])
 def entry_delete(request, pk):
     entry = get_object_or_404(VaultEntry, pk=pk, user=request.user)
     if request.method == 'POST':
@@ -186,6 +191,7 @@ def entry_toggle_favorite(request, pk):
 
 @login_required
 @role_required(User.Role.LEARNER)
+@require_safe
 def tag_list(request):
     tags = request.user.vault_tags.annotate(entry_count=Count('entries'))
     return render(request, 'vault/tag_list.html', {'tags': tags})
@@ -193,6 +199,7 @@ def tag_list(request):
 
 @login_required
 @role_required(User.Role.LEARNER)
+@require_http_methods(['GET', 'POST'])
 def tag_delete(request, pk):
     tag = get_object_or_404(
         VaultTag.objects.annotate(entry_count=Count('entries')),
@@ -209,6 +216,7 @@ def tag_delete(request, pk):
 
 @login_required
 @role_required(User.Role.ADMIN)
+@require_safe
 def admin_entry_list(request):
     query = request.GET.get('q', '').strip()[:ADMIN_SEARCH_MAX_LENGTH]
     entries = (
@@ -239,6 +247,7 @@ def get_admin_entry(pk):
 
 @login_required
 @role_required(User.Role.ADMIN)
+@require_safe
 def admin_entry_detail(request, pk):
     entry = get_admin_entry(pk)
     return render(request, 'vault/admin_entry_detail.html', {'entry': entry, 'tags': list(entry.tags.all())})
@@ -246,6 +255,7 @@ def admin_entry_detail(request, pk):
 
 @login_required
 @role_required(User.Role.ADMIN)
+@require_http_methods(['GET', 'POST'])
 def admin_entry_delete(request, pk):
     entry = get_admin_entry(pk)
     if request.method == 'POST':

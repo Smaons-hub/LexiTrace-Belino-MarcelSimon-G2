@@ -22,10 +22,7 @@
         <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
           <h2 class="h5 fw-bold mb-0"><i class="bi bi-clock-history me-2 brand-accent" aria-hidden="true"></i>Recent searches</h2>
           {% if recent_searches %}
-            <form method="post" action="{% url 'accounts:search_clear' %}">
-              {% csrf_token %}
-              <button type="submit" class="btn btn-outline-primary btn-sm" id="search-clear-btn">Clear all</button>
-            </form>
+            <a class="btn btn-outline-primary btn-sm" id="search-clear-btn" href="{% url 'accounts:search_clear' %}">Clear all</a>
           {% endif %}
         </div>
         {% if recent_searches %}
@@ -36,12 +33,9 @@
                   <span class="fw-semibold text-break">{{ entry.query }}</span>
                   <time class="search-history-time" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|timesince }} ago</time>
                 </div>
-                <form method="post" action="{% url 'accounts:search_delete' entry.pk %}">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-sm search-remove-btn" aria-label="Remove &quot;{{ entry.query }}&quot; from recent searches" title="Remove">
-                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                  </button>
-                </form>
+                <a class="btn btn-sm search-remove-btn" href="{% url 'accounts:search_delete' entry.pk %}" aria-label="Remove &quot;{{ entry.query }}&quot; from recent searches" title="Remove">
+                  <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </a>
               </li>
             {% endfor %}
           </ul>
