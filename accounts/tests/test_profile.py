@@ -3,12 +3,14 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
 
+from accounts.forms import ProfileForm
 from accounts.models import User
 
 PASSWORD = 'Lexi-Trace-Test-2026!'
@@ -215,3 +217,64 @@ class ProfileTests(TestCase):
         self.assertEqual({name: getattr(self.learner, name) for name in protected}, before)
         self.admin.refresh_from_db()
         self.assertEqual({f.attname: getattr(self.admin, f.attname) for f in User._meta.concrete_fields}, admin_before)
+
+
+@override_settings(MEDIA_ROOT=TEMP_MEDIA_ROOT)
+class ProfilePhotoSaveTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.learner = User.objects.create_user(
+            'pia', 'pia@example.com', PASSWORD, first_name='Pia', last_name='Photo'
+        )
+
+    def setUp(self):
+        self.client.force_login(self.learner)
+        self.edit_url = reverse('accounts:profile_edit')
+        self.form_data = {
+            'first_name': 'Pia',
+            'last_name': 'Photo',
+            'email': 'pia@example.com',
+            'contact_number': '',
+            'language_level': self.learner.language_level,
+            'offline_download': 'on',
+        }
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.edit_url, {**self.form_data, 'profile_photo': image_upload('old.png', 'PNG')})
+        self.learner.refresh_from_db()
+        self.old_name = self.learner.profile_photo.name
+        self.old_path = Path(TEMP_MEDIA_ROOT) / self.old_name
+
+    def stored_files(self):
+        return {path.name for path in (Path(TEMP_MEDIA_ROOT) / 'profile_photos').iterdir()}
+
+    def test_failed_save_leaves_no_new_file_and_keeps_the_old_photo(self):
+        files_before = self.stored_files()
+        failing_client = Client(raise_request_exception=False)
+        failing_client.force_login(self.learner)
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            with mock.patch.object(ProfileForm, '_save_m2m', side_effect=RuntimeError('Forced test error')):
+                with self.assertLogs('django.request', level='ERROR'):
+                    response = failing_client.post(
+                        self.edit_url,
+                        {**self.form_data, 'profile_photo': image_upload('new.png', 'PNG')},
+                    )
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(callbacks, [])
+        self.learner.refresh_from_db()
+        self.assertEqual(self.learner.profile_photo.name, self.old_name)
+        self.assertTrue(self.old_path.exists())
+        self.assertEqual(self.stored_files(), files_before)
+
+    def test_successful_change_deletes_the_old_file_only_on_commit(self):
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            response = self.client.post(
+                self.edit_url,
+                {**self.form_data, 'profile_photo': image_upload('new.png', 'PNG')},
+            )
+            self.assertTrue(self.old_path.exists())
+        self.assertRedirects(response, reverse('accounts:profile'))
+        self.assertEqual(len(callbacks), 1)
+        callbacks[0]()
+        self.learner.refresh_from_db()
+        self.assertFalse(self.old_path.exists())
+        self.assertTrue((Path(TEMP_MEDIA_ROOT) / self.learner.profile_photo.name).exists())
