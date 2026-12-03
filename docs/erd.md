@@ -22,7 +22,6 @@ erDiagram
         varchar role
         varchar contact_number
         varchar profile_photo
-        varchar language_level
         boolean offline_download
         boolean is_active
         boolean is_staff
@@ -83,7 +82,6 @@ The custom Django user. It extends Django's built-in `AbstractUser`, so password
 | role | varchar(20) | | `learner` (default) or `admin`; superusers get `admin` |
 | contact_number | varchar(20) | | Optional; empty text when not given |
 | profile_photo | varchar(100) | | Optional image path, null when not set; JPEG, PNG or WebP, up to 2 MB |
-| language_level | varchar(20) | | `beginner`, `intermediate` (default) or `advanced` |
 | offline_download | boolean | | Default true |
 | is_active, is_staff, is_superuser | boolean | | Django account flags; defaults true, false, false |
 | date_joined, last_login | timestamptz | | Set by Django; last_login is null until the first login |

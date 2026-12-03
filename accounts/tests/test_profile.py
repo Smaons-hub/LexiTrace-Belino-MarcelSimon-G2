@@ -53,7 +53,6 @@ class ProfileTests(TestCase):
             'last_name': self.learner.last_name,
             'email': self.learner.email,
             'contact_number': self.learner.contact_number,
-            'language_level': self.learner.language_level,
         }
         if self.learner.offline_download:
             data['offline_download'] = 'on'
@@ -92,15 +91,15 @@ class ProfileTests(TestCase):
     def test_update_details(self):
         response = self.client.post(
             self.edit_url,
-            self.form_data(first_name='Lenny', last_name='Lexicon', contact_number='0917 123 4567', language_level='advanced'),
+            self.form_data(first_name='Lenny', last_name='Lexicon', contact_number='0917 123 4567'),
             follow=True,
         )
         self.assertRedirects(response, reverse('accounts:profile'))
         self.assertContains(response, 'Profile updated successfully.')
         self.learner.refresh_from_db()
         self.assertEqual(
-            (self.learner.first_name, self.learner.last_name, self.learner.contact_number, self.learner.language_level),
-            ('Lenny', 'Lexicon', '0917 123 4567', 'advanced'),
+            (self.learner.first_name, self.learner.last_name, self.learner.contact_number),
+            ('Lenny', 'Lexicon', '0917 123 4567'),
         )
 
     def test_first_and_last_name_are_required(self):
@@ -235,7 +234,6 @@ class ProfilePhotoSaveTests(TestCase):
             'last_name': 'Photo',
             'email': 'pia@example.com',
             'contact_number': '',
-            'language_level': self.learner.language_level,
             'offline_download': 'on',
         }
         with self.captureOnCommitCallbacks(execute=True):

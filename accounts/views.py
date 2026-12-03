@@ -14,6 +14,7 @@ from .forms import LoginForm, ProfileForm, RegisterForm, SearchForm
 from .models import SEARCH_UNIQUE_CONSTRAINT, SearchHistory, User
 from .services import (
     get_daily_review,
+    get_language_progress,
     get_removal_notices,
     get_vault_counts,
     get_vault_overview,
@@ -97,11 +98,13 @@ def search_panel_context(request):
 @role_required(User.Role.LEARNER)
 @require_safe
 def learner_dashboard(request):
+    vault_summary = get_vault_summary(request.user)
     return render(request, 'accounts/learner_dashboard.html', {
         **search_panel_context(request),
         'daily_review': get_daily_review(request.user),
         'removal_notices': get_removal_notices(request.user),
-        'vault_summary': get_vault_summary(request.user),
+        'vault_summary': vault_summary,
+        'language_progress': get_language_progress(request.user, vault_summary['words']),
     })
 
 
@@ -186,9 +189,14 @@ def search_clear(request):
 @require_safe
 def profile(request):
     vault_counts = None
+    language_progress = None
     if request.user.role == User.Role.LEARNER:
         vault_counts = get_vault_counts(request.user)
-    return render(request, 'accounts/profile.html', {'vault_counts': vault_counts})
+        language_progress = get_language_progress(request.user, vault_counts['words'])
+    return render(request, 'accounts/profile.html', {
+        'vault_counts': vault_counts,
+        'language_progress': language_progress,
+    })
 
 
 @login_required

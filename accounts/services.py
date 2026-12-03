@@ -10,6 +10,11 @@ from .models import User
 RECENT_WORDS_SHOWN = 3
 REMOVAL_NOTICES_SHOWN = 5
 TOP_LEARNERS_SHOWN = 5
+LANGUAGE_LEVELS = (
+    (0, 'Beginner'),
+    (25, 'Intermediate'),
+    (100, 'Advanced'),
+)
 
 
 def get_daily_review(user):
@@ -38,6 +43,31 @@ def get_vault_counts(user):
         'favorites': counts['favorites'],
         'tags': user.vault_tags.count(),
     }
+
+
+def get_language_progress(user, word_count=None):
+    if user.role != User.Role.LEARNER:
+        return None
+    if word_count is None:
+        word_count = user.vault_entries.count()
+    index = max(i for i, (minimum, _) in enumerate(LANGUAGE_LEVELS) if word_count >= minimum)
+    progress = {
+        'level': LANGUAGE_LEVELS[index][1],
+        'count': word_count,
+        'next_level': None,
+        'needed': 0,
+        'goal': LANGUAGE_LEVELS[-1][0],
+        'percent': 100,
+    }
+    if index + 1 < len(LANGUAGE_LEVELS):
+        goal, next_level = LANGUAGE_LEVELS[index + 1]
+        progress.update(
+            next_level=next_level,
+            needed=goal - word_count,
+            goal=goal,
+            percent=word_count * 100 // goal,
+        )
+    return progress
 
 
 def get_vault_summary(user):

@@ -132,7 +132,6 @@ class ProfileForm(forms.ModelForm):
         'contact_number',
         'profile_photo',
         'remove_photo',
-        'language_level',
         'offline_download',
     )
 
@@ -144,7 +143,6 @@ class ProfileForm(forms.ModelForm):
             'email',
             'contact_number',
             'profile_photo',
-            'language_level',
             'offline_download',
         )
         widgets = {

@@ -43,9 +43,6 @@
               <dt class="col-sm-5">Contact number</dt>
               <dd class="col-sm-7">{{ user.contact_number|default:"—" }}</dd>
 
-              <dt class="col-sm-5">Language level</dt>
-              <dd class="col-sm-7">{{ user.get_language_level_display }}</dd>
-
               <dt class="col-sm-5">Offline dictionary download</dt>
               <dd class="col-sm-7 mb-0">
                 {% if user.offline_download %}
@@ -62,6 +59,15 @@
               <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
                 <h2 class="vault-section-label mb-0">Your vault</h2>
                 <a id="profile-vault-link" href="{% url 'vault:list' %}">Open my vault<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></a>
+              </div>
+              <div class="lt-level mb-3" id="profile-level">
+                <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+                  <p class="fw-semibold mb-0" id="profile-level-label">Language level <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle ms-1" id="profile-level-badge">{{ language_progress.level }}</span></p>
+                  <p class="lt-level-caption mb-0" id="profile-level-caption">{% if language_progress.next_level %}{{ language_progress.count }} / {{ language_progress.goal }} words &middot; {{ language_progress.needed }} more to {{ language_progress.next_level }}{% else %}Top level reached{% endif %}</p>
+                </div>
+                <div class="progress lt-level-progress" role="progressbar" aria-labelledby="profile-level-label" aria-valuemin="0" aria-valuemax="{{ language_progress.goal }}" aria-valuenow="{% if language_progress.next_level %}{{ language_progress.count }}{% else %}{{ language_progress.goal }}{% endif %}" aria-valuetext="{% if language_progress.next_level %}{{ language_progress.count }} of {{ language_progress.goal }} words, {{ language_progress.needed }} more to {{ language_progress.next_level }}{% else %}{{ language_progress.count }} words, top level reached{% endif %}">
+                  <div class="progress-bar" style="width: {{ language_progress.percent }}%"></div>
+                </div>
               </div>
               <dl class="stat-row mb-0" id="profile-vault-counts">
                 <div class="stat-tile">
