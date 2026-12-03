@@ -23,12 +23,6 @@ class AccountIntegrityTests(TestCase):
             lambda: User.objects.create(username='boss', email='boss@example.com', role='boss'),
         )
 
-    def test_database_rejects_a_language_level_outside_the_choices(self):
-        self.assert_rejected_by(
-            'accounts_user_language_level_valid',
-            lambda: User.objects.create(username='expert', email='expert@example.com', language_level='expert'),
-        )
-
     def test_database_rejects_a_username_that_differs_only_in_case(self):
         User.objects.create(username='Bob', email='bob1@example.com')
         self.assert_rejected_by(

@@ -7,7 +7,7 @@ from .models import User
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
     list_display = ('username', 'email', 'first_name', 'last_name', 'role', 'is_staff')
-    list_filter = ('role', 'language_level', 'is_staff', 'is_superuser', 'is_active')
+    list_filter = ('role', 'is_staff', 'is_superuser', 'is_active')
     search_fields = ('username', 'email', 'first_name', 'last_name')
 
     fieldsets = BaseUserAdmin.fieldsets + (
@@ -16,7 +16,6 @@ class UserAdmin(BaseUserAdmin):
                 'role',
                 'contact_number',
                 'profile_photo',
-                'language_level',
                 'offline_download',
             ),
         }),

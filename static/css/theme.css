@@ -772,6 +772,19 @@ textarea.form-control {
   font-weight: 700;
 }
 
+.lt-level-caption {
+  color: var(--lt-muted);
+  font-size: 0.9rem;
+}
+
+.lt-level-progress {
+  --bs-progress-height: 0.65rem;
+  --bs-progress-bg: var(--lt-surface-alt);
+  --bs-progress-bar-bg: var(--lt-primary);
+  --bs-progress-border-radius: var(--bs-border-radius-pill);
+  border: 1px solid var(--lt-border);
+}
+
 .stat-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));

@@ -20,7 +20,7 @@
           <h2 class="h5 fw-bold mb-3"><i class="bi bi-sliders me-2 brand-accent" aria-hidden="true"></i>Your settings</h2>
           <dl class="row mb-3">
             <dt class="col-7 fw-semibold">Language level</dt>
-            <dd class="col-5 text-end mb-2">{{ user.get_language_level_display }}</dd>
+            <dd class="col-5 text-end mb-2"><span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle" id="dashboard-level">{{ language_progress.level }}</span></dd>
             <dt class="col-7 fw-semibold">Offline dictionary download</dt>
             <dd class="col-5 text-end mb-0">
               {% if user.offline_download %}
