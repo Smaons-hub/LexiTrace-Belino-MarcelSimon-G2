@@ -1,6 +1,6 @@
 # LexiTrace Entity Relationship Diagram
 
-This document describes the LexiTrace data model for Increment 2: user accounts, search history and the Personal Vault. All tables live in Supabase PostgreSQL. Table names are the ones Django creates.
+This document describes the LexiTrace data model: user accounts, search history, the Personal Vault and the removal notices learners get when an admin removes one of their words. All tables live in Supabase PostgreSQL. Table names are the ones Django creates.
 
 ## Diagram
 
@@ -11,6 +11,8 @@ erDiagram
     USER ||--o{ VAULT_TAG : "owns"
     VAULT_ENTRY ||--o{ VAULT_ENTRY_TAG : "is tagged by"
     VAULT_TAG ||--o{ VAULT_ENTRY_TAG : "labels"
+    USER ||--o{ REMOVAL_NOTICE : "receives"
+    USER |o--o{ REMOVAL_NOTICE : "removes"
 
     USER {
         bigint id PK
@@ -60,6 +62,15 @@ erDiagram
         bigint id PK
         bigint vaultentry_id FK
         bigint vaulttag_id FK
+    }
+
+    REMOVAL_NOTICE {
+        bigint id PK
+        bigint learner_id FK
+        bigint removed_by_id FK "nullable"
+        varchar word
+        timestamptz created_at
+        timestamptz dismissed_at "nullable"
     }
 ```
 
@@ -144,14 +155,31 @@ The many-to-many link between entries and tags, created by Django.
 
 The pair (vaultentry_id, vaulttag_id) is unique, so a tag can be attached to an entry only once.
 
+### RemovalNotice (`vault_removalnotice`)
+
+A message for a learner, created when an admin removes one of the learner's vault entries. It is shown under "Vault updates" on the learner dashboard until the learner dismisses it.
+
+| Field | Type | Key | Notes |
+|---|---|---|---|
+| id | bigint | PK | Auto-generated |
+| learner_id | bigint | FK to User | The learner whose word was removed; deleted with that user |
+| removed_by_id | bigint | FK to User, nullable | The admin who removed the word; set to null if that admin's account is deleted |
+| word | varchar(60) | | A copy of the removed word, kept because the entry itself is gone |
+| created_at | timestamptz | | Set on creation |
+| dismissed_at | timestamptz | | Null until the learner dismisses the notice |
+
+Notices are listed newest first, backed by the index `vault_notice_learner_idx` on (learner_id, dismissed_at).
+
 ## Relationships
 
 - **User to SearchHistory:** one to many. A user has zero or more searches; each search belongs to exactly one user.
 - **User to VaultEntry:** one to many. A user has zero or more vault entries; each entry belongs to exactly one user.
 - **User to VaultTag:** one to many. A user has zero or more tags; each tag belongs to exactly one user.
 - **VaultEntry to VaultTag:** many to many, through the link table. An entry can have zero or more tags, and a tag can label zero or more entries.
+- **User (learner) to RemovalNotice:** one to many. A learner receives zero or more notices; each notice belongs to exactly one learner.
+- **User (admin) to RemovalNotice:** zero-or-one to many. An admin can be the remover on zero or more notices; each notice names at most one admin, and none once that admin's account is deleted.
 
-Deleting a user deletes their searches, vault entries, tags and tag links. Deleting an entry or a tag deletes only its links.
+Deleting a user deletes their searches, vault entries, tags, tag links and the notices they received. Notices that user sent as an admin are kept, with `removed_by_id` set to null. Deleting an entry or a tag deletes only its links. A notice has no link to the removed entry; it keeps a copy of the word instead.
 
 ## Business rules
 
@@ -161,3 +189,4 @@ Deleting a user deletes their searches, vault entries, tags and tag links. Delet
 4. **Learners see only their own records.** A learner can view, add, edit and delete only their own vault entries, tags and searches. Every vault query is filtered by the signed-in user, and another user's record returns a 404 page.
 5. **Admins can view and delete, but not edit.** An admin can view and delete any user's vault entries through the moderation pages but cannot create or edit them. Deleting an entry keeps the owner's tags.
 6. **At most 5 tags per entry.** An entry can have up to 5 tags. Enforced in the application by the entry form.
+7. **Every admin removal leaves a notice.** When an admin deletes a learner's entry, the notice is created and the entry deleted in one database transaction, so one never happens without the other. Only the learner who received a notice can dismiss it.
