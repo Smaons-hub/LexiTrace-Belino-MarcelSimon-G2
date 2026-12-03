@@ -1,4 +1,6 @@
 import re
+import uuid
+from pathlib import PurePath
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser, UserManager
@@ -25,6 +27,10 @@ def validate_contact_number(value):
         raise ValidationError('Enter a contact number with 7 to 15 digits.', code='invalid_length')
 
 
+def profile_photo_upload_to(instance, filename):
+    return f'profile_photos/{uuid.uuid4().hex}{PurePath(filename).suffix.lower()}'
+
+
 class Role(models.TextChoices):
     LEARNER = 'learner', 'Learner'
     ADMIN = 'admin', 'Admin'
@@ -49,7 +55,7 @@ class User(AbstractUser):
     email = models.EmailField('email address', unique=True)
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.LEARNER)
     contact_number = models.CharField(max_length=20, blank=True, validators=[validate_contact_number])
-    profile_photo = models.ImageField(upload_to='profile_photos/', blank=True, null=True)
+    profile_photo = models.ImageField(upload_to=profile_photo_upload_to, blank=True, null=True)
     language_level = models.CharField(
         max_length=20,
         choices=LanguageLevel.choices,
