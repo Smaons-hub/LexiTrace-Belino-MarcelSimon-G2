@@ -57,9 +57,6 @@
                   <a id="nav-vault" class="nav-link" href="{% url 'vault:list' %}"{% if request.resolver_match.namespace == 'vault' %} aria-current="page"{% endif %}><i class="bi bi-bookmark-heart me-1" aria-hidden="true"></i>My vault</a>
                 </li>
               {% endif %}
-              <li class="nav-item">
-                <a class="nav-link" href="{% url 'accounts:profile' %}"{% if request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'profile_edit' %} aria-current="page"{% endif %}><i class="bi bi-person-circle me-1" aria-hidden="true"></i>Profile</a>
-              </li>
               {% if user.role == 'admin' and user.is_staff %}
                 <li class="nav-item">
                   <a id="nav-manage-users" class="nav-link" href="{% url 'admin:accounts_user_changelist' %}"><i class="bi bi-people me-1" aria-hidden="true"></i>Manage users</a>
@@ -68,11 +65,12 @@
             </ul>
             <ul class="navbar-nav lt-nav-group lt-nav-user">
               <li class="nav-item">
-                <span class="navbar-text text-body d-inline-flex align-items-center gap-2">
+                <a id="nav-profile" class="nav-link lt-profile-link" href="{% url 'accounts:profile' %}"{% if request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'profile_edit' %} aria-current="page"{% endif %}>
+                  <span class="visually-hidden">Your profile: </span>
                   {% include "partials/avatar.html" with person=user size=28 %}
                   <span class="fw-semibold lt-user-name" title="{{ user.display_name }}">{{ user.display_name }}</span>
                   <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle flex-shrink-0">{{ user.get_role_display }}</span>
-                </span>
+                </a>
               </li>
               <li class="nav-item">
                 <form method="post" action="{% url 'accounts:logout' %}" class="lt-logout-form">
