@@ -36,12 +36,6 @@ class Role(models.TextChoices):
     ADMIN = 'admin', 'Admin'
 
 
-class LanguageLevel(models.TextChoices):
-    BEGINNER = 'beginner', 'Beginner'
-    INTERMEDIATE = 'intermediate', 'Intermediate'
-    ADVANCED = 'advanced', 'Advanced'
-
-
 class CustomUserManager(UserManager):
     def create_superuser(self, username, email=None, password=None, **extra_fields):
         extra_fields.setdefault('role', User.Role.ADMIN)
@@ -50,17 +44,11 @@ class CustomUserManager(UserManager):
 
 class User(AbstractUser):
     Role = Role
-    LanguageLevel = LanguageLevel
 
     email = models.EmailField('email address', unique=True)
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.LEARNER)
     contact_number = models.CharField(max_length=20, blank=True, validators=[validate_contact_number])
     profile_photo = models.ImageField(upload_to=profile_photo_upload_to, blank=True, null=True)
-    language_level = models.CharField(
-        max_length=20,
-        choices=LanguageLevel.choices,
-        default=LanguageLevel.INTERMEDIATE,
-    )
     offline_download = models.BooleanField(
         'Download offline dictionary data',
         default=True,
@@ -74,11 +62,6 @@ class User(AbstractUser):
                 condition=models.Q(role__in=Role.values),
                 name='accounts_user_role_valid',
                 violation_error_message='Select a valid role.',
-            ),
-            models.CheckConstraint(
-                condition=models.Q(language_level__in=LanguageLevel.values),
-                name='accounts_user_language_level_valid',
-                violation_error_message='Select a valid language level.',
             ),
             models.UniqueConstraint(
                 Lower('username'),
