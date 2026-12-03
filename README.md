@@ -72,7 +72,8 @@ An admin cannot create or edit vault entries, and gets a 403 page on the learner
 - Passwords are stored as hashes through Django's built-in authentication.
 - Login with username or email, and logout through a CSRF-protected form.
 - Login-protected pages return you to the page you wanted after login. Unsafe external addresses are ignored.
-- Profile page and edit form: name, email, contact number, profile photo (JPEG, PNG or WebP, up to 2 MB), language level and offline-download preference.
+- Profile page and edit form: name, email, contact number, profile photo (JPEG, PNG or WebP, up to 2 MB) and offline-download preference.
+- Language level from vault progress: Beginner (0–24 words), Intermediate (25–99) and Advanced (100 or more), shown on the profile with a progress bar and on the learner dashboard.
 - Recent searches on the dashboard. Searches are saved to your history; dictionary results are not available yet.
 
 **Look and feel**
