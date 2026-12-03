@@ -186,6 +186,38 @@ WHITENOISE_USE_FINDERS = True
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+STORAGE_BUCKET = config('STORAGE_BUCKET', default='')
+STORAGE_ENDPOINT_URL = config('STORAGE_ENDPOINT_URL', default='')
+STORAGE_REGION = config('STORAGE_REGION', default='')
+STORAGE_ACCESS_KEY_ID = config('STORAGE_ACCESS_KEY_ID', default='')
+STORAGE_SECRET_ACCESS_KEY = config('STORAGE_SECRET_ACCESS_KEY', default='')
+STORAGE_PUBLIC_URL = config('STORAGE_PUBLIC_URL', default='')
+
+if all((
+    STORAGE_BUCKET,
+    STORAGE_ENDPOINT_URL,
+    STORAGE_REGION,
+    STORAGE_ACCESS_KEY_ID,
+    STORAGE_SECRET_ACCESS_KEY,
+    STORAGE_PUBLIC_URL,
+)):
+    STORAGES['default'] = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+        'OPTIONS': {
+            'bucket_name': STORAGE_BUCKET,
+            'endpoint_url': STORAGE_ENDPOINT_URL,
+            'region_name': STORAGE_REGION,
+            'access_key': STORAGE_ACCESS_KEY_ID,
+            'secret_key': STORAGE_SECRET_ACCESS_KEY,
+            'addressing_style': 'path',
+            'signature_version': 's3v4',
+            'default_acl': None,
+            'querystring_auth': False,
+            'file_overwrite': False,
+            'custom_domain': STORAGE_PUBLIC_URL.split('://', 1)[-1].rstrip('/'),
+        },
+    }
+
 
 MESSAGE_TAGS = {
     messages.ERROR: 'danger',

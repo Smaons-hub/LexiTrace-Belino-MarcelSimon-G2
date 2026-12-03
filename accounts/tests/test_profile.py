@@ -2,10 +2,10 @@ import io
 import os
 import shutil
 import tempfile
-from pathlib import Path
 from unittest import mock
 
 from PIL import Image
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
@@ -64,9 +64,9 @@ class ProfileTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.post(self.edit_url, {**data, **files})
 
-    def photo_path(self):
+    def photo_name(self):
         self.learner.refresh_from_db()
-        return Path(TEMP_MEDIA_ROOT) / self.learner.profile_photo.name
+        return self.learner.profile_photo.name
 
     def test_profile_shows_only_own_data(self):
         response = self.client.get(reverse('accounts:profile'))
@@ -154,25 +154,25 @@ class ProfileTests(TestCase):
 
     def test_photo_upload_replace_and_remove(self):
         self.post_edit(self.form_data(), profile_photo=image_upload('first.png', 'PNG'))
-        first = self.photo_path()
-        self.assertTrue(first.exists())
+        first = self.photo_name()
+        self.assertTrue(default_storage.exists(first))
         page = self.client.get(reverse('accounts:profile'))
         self.assertContains(page, self.learner.profile_photo.url)
 
         self.post_edit(self.form_data(), profile_photo=image_upload('second.jpg', 'JPEG'))
-        second = self.photo_path()
-        self.assertFalse(first.exists())
-        self.assertTrue(second.exists())
+        second = self.photo_name()
+        self.assertFalse(default_storage.exists(first))
+        self.assertTrue(default_storage.exists(second))
 
         self.post_edit(self.form_data(), profile_photo=image_upload('third.webp', 'WEBP'))
-        third = self.photo_path()
-        self.assertFalse(second.exists())
-        self.assertTrue(third.exists())
+        third = self.photo_name()
+        self.assertFalse(default_storage.exists(second))
+        self.assertTrue(default_storage.exists(third))
 
         self.post_edit(self.form_data(remove_photo='on'))
         self.learner.refresh_from_db()
         self.assertFalse(self.learner.profile_photo)
-        self.assertFalse(third.exists())
+        self.assertFalse(default_storage.exists(third))
 
     def test_invalid_photos_are_rejected(self):
         uploads = {
@@ -242,10 +242,9 @@ class ProfilePhotoSaveTests(TestCase):
             self.client.post(self.edit_url, {**self.form_data, 'profile_photo': image_upload('old.png', 'PNG')})
         self.learner.refresh_from_db()
         self.old_name = self.learner.profile_photo.name
-        self.old_path = Path(TEMP_MEDIA_ROOT) / self.old_name
 
     def stored_files(self):
-        return {path.name for path in (Path(TEMP_MEDIA_ROOT) / 'profile_photos').iterdir()}
+        return set(default_storage.listdir('profile_photos')[1])
 
     def test_failed_save_leaves_no_new_file_and_keeps_the_old_photo(self):
         files_before = self.stored_files()
@@ -262,7 +261,7 @@ class ProfilePhotoSaveTests(TestCase):
         self.assertEqual(callbacks, [])
         self.learner.refresh_from_db()
         self.assertEqual(self.learner.profile_photo.name, self.old_name)
-        self.assertTrue(self.old_path.exists())
+        self.assertTrue(default_storage.exists(self.old_name))
         self.assertEqual(self.stored_files(), files_before)
 
     def test_successful_change_deletes_the_old_file_only_on_commit(self):
@@ -271,10 +270,10 @@ class ProfilePhotoSaveTests(TestCase):
                 self.edit_url,
                 {**self.form_data, 'profile_photo': image_upload('new.png', 'PNG')},
             )
-            self.assertTrue(self.old_path.exists())
+            self.assertTrue(default_storage.exists(self.old_name))
         self.assertRedirects(response, reverse('accounts:profile'))
         self.assertEqual(len(callbacks), 1)
         callbacks[0]()
         self.learner.refresh_from_db()
-        self.assertFalse(self.old_path.exists())
-        self.assertTrue((Path(TEMP_MEDIA_ROOT) / self.learner.profile_photo.name).exists())
+        self.assertFalse(default_storage.exists(self.old_name))
+        self.assertTrue(default_storage.exists(self.learner.profile_photo.name))
