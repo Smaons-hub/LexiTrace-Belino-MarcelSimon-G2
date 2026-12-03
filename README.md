@@ -1,11 +1,29 @@
 # LexiTrace
 
+- **Deployment Link:** https://lexitrace.onrender.com/
+- **GitHub repository:** https://github.com/Smaons-hub/LexiTrace-Belino-MarcelSimon-G2
+
+> The site runs on Render's free tier, which puts the app to sleep after a period without visitors. The first page load after a pause can take about a minute while it wakes up; later pages load normally.
+
 LexiTrace is a context-aware vocabulary lookup system for language learners. The long-term goal is to read the sentence a word appears in and give the definition that fits, instead of listing every meaning.
 
-This repository holds the first two increments, built with Django templates on PostgreSQL (Supabase):
+This repository holds four increments, built with Django templates on PostgreSQL (Supabase):
 
 - **Increment 1, Accounts:** registration, login, role-based dashboards and profiles.
 - **Increment 2, Personal Vault (core feature):** a private word notebook. A learner saves a word with its meaning, an example sentence and a personal memory trick, groups words with tags, marks favorites, and gets one of their own words back each day as a daily review.
+- **Increment 3, Hardening:** validation and database integrity checks, custom error pages, accessibility fixes, atomic saves and a full automated test suite.
+- **Increment 4, Deployment:** the live site on Render served by gunicorn, profile photos in Supabase Storage, production security settings (HTTPS redirect, secure cookies, HSTS), plus the requested UI consistency pass and a language level that grows with the learner's vault.
+
+## Test accounts
+
+These two accounts exist on the live site for testing and grading. Their passwords are throwaway test passwords used only for these accounts; no real credentials are stored in this repository.
+
+| Username | Role | Password |
+|---|---|---|
+| DemoAdmin | Admin | `Password123!` |
+| CoolSmith | Learner | `Smaon123!` |
+
+The admin test account has the Admin role but is not staff, so it cannot open Django admin.
 
 ## Roles
 
@@ -90,6 +108,8 @@ An admin cannot create or edit vault entries, and gets a 403 page on the learner
 - `python-decouple` for settings from `.env`
 - Pillow for profile-photo validation
 - WhiteNoise to serve the static files (CSS, JavaScript and images)
+- gunicorn as the production web server on Render
+- `django-storages` and `boto3` to store profile photos in Supabase Storage through its S3-compatible API
 - Bootstrap 5.3 and Bootstrap Icons (CDN), and the Lora font (Google Fonts)
 
 ## Project structure
@@ -101,7 +121,7 @@ LexiTrace/
 │   ├── decorators.py         role_required decorator
 │   ├── forms.py              Register, login, profile and search forms
 │   ├── models.py             Custom User model with roles, and SearchHistory
-│   ├── services.py           Daily review, vault summary and admin overview
+│   ├── services.py           Daily review, vault summary, language level and admin overview
 │   ├── admin.py              User in Django admin
 │   ├── urls.py               Account routes
 │   ├── views.py              Home, auth, dashboards, search history and profile views
@@ -110,7 +130,7 @@ LexiTrace/
 │   └── tests/                Account, dashboard, service, search history, error page, integrity, HTTP method and accessibility tests
 ├── vault/                    Personal Vault app
 │   ├── forms.py              Entry form with tags
-│   ├── models.py             VaultEntry and VaultTag
+│   ├── models.py             VaultEntry, VaultTag and RemovalNotice
 │   ├── urls.py               Vault, tag and moderation routes
 │   ├── views.py              Learner vault views and admin moderation views
 │   ├── migrations/
@@ -119,7 +139,8 @@ LexiTrace/
 ├── docs/
 │   ├── erd.md                Entity relationship diagram and business rules
 │   ├── LexiTrace-Belino-MarcelSimon-G2-PD2.pdf   PD2 completion report
-│   └── LexiTrace-Belino-MarcelSimon-G2-PD3.pdf   PD3 completion report
+│   ├── LexiTrace-Belino-MarcelSimon-G2-PD3.pdf   PD3 completion report
+│   └── LexiTrace-Belino-MarcelSimon-G2-SRS.pdf   Final Software Requirements Specification
 ├── static/
 │   ├── css/theme.css         Library theme, light and dark palettes
 │   ├── js/theme.js           Theme toggle
@@ -131,6 +152,9 @@ LexiTrace/
 │   ├── accounts/             Home, auth, dashboard and profile pages
 │   └── vault/                Vault, tag and moderation pages
 ├── .env.example              Settings template (copy to .env)
+├── .gitattributes            Forces LF line endings for shell scripts
+├── .python-version           Python version used by Render
+├── build.sh                  Render build script
 ├── manage.py
 └── requirements.txt
 ```
@@ -166,11 +190,16 @@ The commands below are for Windows. Notes for macOS and Linux follow each step w
 
    Open `.env` and fill in your values. For Supabase, copy the **Session pooler** connection details from your project's **Connect** panel into `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` and `DB_PORT`, and set `DB_SSLMODE=require`. Never commit `.env`; it is already in `.gitignore`.
 
+   - `HTTPS_ONLY`: keep it `False` locally, because `runserver` speaks plain HTTP. On Render it is `True`, which turns on the HTTPS redirect, secure cookies and HSTS.
+   - `STORAGE_BUCKET`, `STORAGE_ENDPOINT_URL`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` and `STORAGE_PUBLIC_URL`: the Supabase Storage bucket and its S3 access key. When all six are set, profile photos are stored in the bucket. When any of them is empty, photos are saved to the local `media/` folder instead. `.env.example` explains where each value comes from.
+
 5. Apply the migrations:
 
    ```bash
    python manage.py migrate
    ```
+
+   Run this only against a database of your own. The project's shared Supabase database is also the production database, so its migrations are applied by the deploy (see [Deployment](#deployment)), never from a local machine.
 
 6. Create an admin account. Superusers get the Admin role automatically:
 
@@ -197,7 +226,7 @@ python manage.py runserver
 ```
 
 - **Static files** (CSS, JavaScript and images) are served by WhiteNoise straight from the `static/` folder, so `collectstatic` is not needed. If you do run `python manage.py collectstatic`, the files are copied to `staticfiles/`, which is ignored by Git.
-- **Media files** (uploaded profile photos in `media/`) are served by Django itself in both modes. This is meant for local use only; a public deployment should serve `media/` from the web server or a storage service instead.
+- **Media files** (uploaded profile photos) go to Supabase Storage when the six `STORAGE_*` variables are set, and their links point straight at the bucket. Without them, photos are saved to `media/` and served by Django, which is meant for local use only.
 
 ## Running the tests
 
@@ -207,7 +236,7 @@ Run the whole suite with one plain command, no extra flags:
 python manage.py test
 ```
 
-The tests use Django's `TestCase` and `SimpleTestCase`. They create their own users and rows and run against a separate test database on the same Supabase PostgreSQL server, never against your real data and never on SQLite. A full run of the 164 tests takes about 9 to 10 minutes, because every query goes over the network to Supabase.
+The tests use Django's `TestCase` and `SimpleTestCase`. They create their own users and rows and run against a separate test database on the same Supabase PostgreSQL server, never against your real data and never on SQLite. A full run of the 168 tests takes about 9 to 10 minutes, because every query goes over the network to Supabase.
 
 **The test database is reused on purpose.** The project's test runner (`config/test_runner.py`) always keeps the test database and reuses it on the next run. The Supabase Session pooler can keep a connection open to the test database, which blocks Django from deleting it at the end of a run and makes the next plain run stop with "database already exists". Keeping it avoids that. The first run creates the test database; later runs print "Using existing test database" and only apply new migrations. Each test still runs inside its own transaction that is rolled back, so no test data is left behind.
 
@@ -222,7 +251,7 @@ The tests use Django's `TestCase` and `SimpleTestCase`. They create their own us
 - **HTTP methods:** PUT and DELETE get 405, HEAD works on read-only pages.
 - **Performance and accessibility:** flat query counts on the vault list, the learner dashboard and the moderation list; live regions for messages, the Favorites toggle and the table roles.
 
-Tests that upload profile photos write to a temporary folder that is removed afterwards.
+Tests never touch the Supabase Storage bucket: the test runner always switches photo storage to a temporary local folder, which is removed afterwards, whatever is in `.env`.
 
 ## Testing on a phone on the same Wi-Fi
 
@@ -244,24 +273,48 @@ Tests that upload profile photos write to a temporary folder that is removed aft
 
 5. On the phone, connected to the same Wi-Fi, open `http://<PC-IP>:8000`, for example `http://192.168.1.23:8000`.
 
+## Deployment
+
+The live site at https://lexitrace.onrender.com/ was set up with these steps:
+
+1. **Supabase Storage:** created a public bucket named `profile-photos` and an S3 access key for it under **Storage > S3 Configuration**.
+2. **Render web service:** a native Python web service connected to this GitHub repository and deployed from the `main` branch, on the free instance type.
+   - **Build Command:** `bash build.sh`
+   - **Start Command:** `gunicorn config.wsgi:application`. gunicorn binds to the `PORT` that Render provides, so no extra flags are needed.
+   - **Python version:** pinned by the `.python-version` file in the repository root.
+3. **Environment variables**, set in Render's dashboard (names only; the values live only there and in each developer's own `.env`):
+   - `SECRET_KEY`, `DEBUG` (`False`), `HTTPS_ONLY` (`True`)
+   - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, and optionally `DB_SSLMODE` (defaults to `require`) and `CONN_MAX_AGE` (defaults to 60)
+   - `STORAGE_BUCKET`, `STORAGE_ENDPOINT_URL`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_PUBLIC_URL`
+   - `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` are only needed for a custom domain. `PORT` and `RENDER_EXTERNAL_HOSTNAME` are set by Render itself, and the Render host is added to the allowed hosts and trusted origins automatically.
+
+**What `build.sh` does on every deploy:** installs `requirements.txt`, runs `collectstatic` (WhiteNoise then serves the compressed files from `staticfiles/`), and runs `migrate`, so new migrations reach the database only through a deploy.
+
+**Every merge into `main` redeploys the site.** Render rebuilds and restarts the service automatically.
+
 ## Branching workflow
 
-- `main` is the stable branch. Nothing is committed to it directly.
+- `main` is the stable branch and the one Render deploys. Nothing is committed to it directly.
 - `develop` is the integration branch.
-- Work branches are created from `develop` and named `fix/<issue>`, `hardening/<area>` or `test/<area>`.
+- Work branches are created from `develop`. They were named `fix/<issue>`, `hardening/<area>` or `test/<area>` during hardening (PD3), and `deploy/<task>` or `fix/<issue>` during deployment (PD4).
 - Every work branch is merged into `develop` through a pull request.
-- Once per increment, one pull request goes from `develop` into `main`.
+- `develop` goes into `main` through a pull request: once per increment, and in PD4 once when going live and once at the end.
 - Merged branches are kept, not deleted.
+- **Exception:** pull requests #26 (`fix/ui-consistency`) and #27 (`fix/progress-language-level`) were merged into `main` by mistake instead of `develop`. `main` was then synced back into `develop` so both branches hold the same work again.
 
-## Test accounts
+## Reports and documents
 
-Two test accounts, TestAdmin (admin) and CoolSmith (learner), are listed in the [PD2 completion report](docs/LexiTrace-Belino-MarcelSimon-G2-PD2.pdf). The hardening work and the test results are described in the [PD3 completion report](docs/LexiTrace-Belino-MarcelSimon-G2-PD3.pdf). The PD2 report holds throwaway test passwords for those two accounts only; no real credentials are stored in this repository.
+- [PD2 completion report](docs/LexiTrace-Belino-MarcelSimon-G2-PD2.pdf)
+- [PD3 completion report](docs/LexiTrace-Belino-MarcelSimon-G2-PD3.pdf): the hardening work and the test results
+- [Final Software Requirements Specification](docs/LexiTrace-Belino-MarcelSimon-G2-SRS.pdf)
+- [Entity relationship diagram](docs/erd.md)
 
 ## Known limitations
 
 - Contextual search is not built yet (ISS-05). The dashboard search only saves your searches.
-- Media files (profile photos) are served by Django for local use only. A deployment should move them to proper storage.
-- Production security settings (HTTPS redirect, HSTS, secure cookies and a real email backend) are not configured, because the project runs locally over HTTP. `python manage.py check --deploy` lists them.
+- Local development uses the same Supabase database as production. Migrations must only reach that database through a deploy (`build.sh`), never through a local `python manage.py migrate`.
+- The free Render instance sleeps when idle, so the first load after a pause takes about a minute.
+- Email uses Django's console backend, because the app sends no email yet. Its `check --deploy` warning is silenced on purpose.
 - The test suite takes about 9 to 10 minutes, because it runs against the remote Supabase database.
 
 ## Next increment ideas
@@ -269,4 +322,3 @@ Two test accounts, TestAdmin (admin) and CoolSmith (learner), are listed in the 
 - Renaming a tag.
 - Contextual search: paste a sentence and get the meaning that fits.
 - A mobile layout preview.
-- Moving profile photos to Supabase Storage.
