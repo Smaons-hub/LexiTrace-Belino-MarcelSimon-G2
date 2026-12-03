@@ -18,6 +18,7 @@ import re
 
 from django.conf import settings
 from django.contrib import admin
+from django.core.files.storage import FileSystemStorage, default_storage
 from django.templatetags.static import static as static_url
 from django.urls import include, path, re_path
 from django.views.generic import RedirectView
@@ -28,9 +29,13 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('vault/', include('vault.urls')),
     path('', include('accounts.urls')),
-    re_path(
-        rf'^{re.escape(settings.MEDIA_URL.lstrip("/"))}(?P<path>.*)$',
-        serve,
-        {'document_root': settings.MEDIA_ROOT},
-    ),
 ]
+
+if isinstance(default_storage, FileSystemStorage):
+    urlpatterns.append(
+        re_path(
+            rf'^{re.escape(settings.MEDIA_URL.lstrip("/"))}(?P<path>.*)$',
+            serve,
+            {'document_root': settings.MEDIA_ROOT},
+        )
+    )

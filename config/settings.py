@@ -32,6 +32,21 @@ DEBUG = config('DEBUG', default=False, cast=bool)
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv())
 
+CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='', cast=Csv())
+
+RENDER_EXTERNAL_HOSTNAME = config('RENDER_EXTERNAL_HOSTNAME', default='')
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+    CSRF_TRUSTED_ORIGINS.append(f'https://{RENDER_EXTERNAL_HOSTNAME}')
+
+HTTPS_ONLY = config('HTTPS_ONLY', default=False, cast=bool)
+if HTTPS_ONLY:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 3600
+
 
 # Application definition
 
@@ -93,8 +108,10 @@ DATABASES = {
         'PASSWORD': config('DB_PASSWORD'),
         'HOST': config('DB_HOST'),
         'PORT': config('DB_PORT'),
+        'CONN_MAX_AGE': config('CONN_MAX_AGE', default=60, cast=int),
+        'CONN_HEALTH_CHECKS': True,
         'OPTIONS': {
-            'sslmode': config('DB_SSLMODE', default='prefer'),
+            'sslmode': config('DB_SSLMODE', default='require'),
         },
     }
 }
@@ -169,9 +186,59 @@ WHITENOISE_USE_FINDERS = True
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+STORAGE_BUCKET = config('STORAGE_BUCKET', default='')
+STORAGE_ENDPOINT_URL = config('STORAGE_ENDPOINT_URL', default='')
+STORAGE_REGION = config('STORAGE_REGION', default='')
+STORAGE_ACCESS_KEY_ID = config('STORAGE_ACCESS_KEY_ID', default='')
+STORAGE_SECRET_ACCESS_KEY = config('STORAGE_SECRET_ACCESS_KEY', default='')
+STORAGE_PUBLIC_URL = config('STORAGE_PUBLIC_URL', default='')
+
+if all((
+    STORAGE_BUCKET,
+    STORAGE_ENDPOINT_URL,
+    STORAGE_REGION,
+    STORAGE_ACCESS_KEY_ID,
+    STORAGE_SECRET_ACCESS_KEY,
+    STORAGE_PUBLIC_URL,
+)):
+    STORAGES['default'] = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+        'OPTIONS': {
+            'bucket_name': STORAGE_BUCKET,
+            'endpoint_url': STORAGE_ENDPOINT_URL,
+            'region_name': STORAGE_REGION,
+            'access_key': STORAGE_ACCESS_KEY_ID,
+            'secret_key': STORAGE_SECRET_ACCESS_KEY,
+            'addressing_style': 'path',
+            'signature_version': 's3v4',
+            'default_acl': None,
+            'querystring_auth': False,
+            'file_overwrite': False,
+            'custom_domain': STORAGE_PUBLIC_URL.split('://', 1)[-1].rstrip('/'),
+        },
+    }
+
 
 MESSAGE_TAGS = {
     messages.ERROR: 'danger',
+}
+
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'loggers': {
+        'django.request': {
+            'handlers': ['console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+    },
 }
 
 
@@ -183,3 +250,5 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+SILENCED_SYSTEM_CHECKS = ['mail.E001']
