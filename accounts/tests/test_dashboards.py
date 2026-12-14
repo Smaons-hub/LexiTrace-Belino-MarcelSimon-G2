@@ -70,3 +70,8 @@ class DashboardTests(TestCase):
         self.assertNotContains(response, 'id="admin-stats"')
         self.assertNotContains(response, 'id="recent-users"')
         self.assertContains(response, 'Coming soon', count=1)
+
+    def test_landing_page_marks_only_personal_vault_as_available(self):
+        response = self.client.get(reverse('accounts:home'))
+        self.assertContains(response, 'Coming soon', count=2)
+        self.assertContains(response, 'Available now', count=1)

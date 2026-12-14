@@ -734,6 +734,13 @@ textarea.form-control {
   font-weight: 600;
 }
 
+.badge-ready {
+  background-color: var(--lt-primary);
+  color: var(--lt-on-primary);
+  border: 1px solid var(--lt-primary);
+  font-weight: 600;
+}
+
 .search-input-group > .form-control {
   border-top-left-radius: var(--lt-radius);
   border-bottom-left-radius: var(--lt-radius);
